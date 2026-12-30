@@ -3,12 +3,20 @@
     python scripts/shogi_relearn.py fetch                       # once, with the IBM account that ran the jobs; no processor time
     python scripts/shogi_relearn.py curve qpu                   # offline, from results/shogi_qpu_learning_bits.npz
     python scripts/shogi_relearn.py curve sim --seed 1          # the simulated QPU; `coin` is the control with random bits
+    python scripts/shogi_relearn.py replay                      # offline: the QPU's bits, handed to the wrong circuits of each job
 
 Every job was logged with a digest of the angles it carried. `fetch` starts from the untrained weights, feeds the returned bits to
 the learning rule, and checks that the angles it computes for the next job have the logged digest, 120 times. So nothing but these
 bits went into the weights. Stored are the counts of the two halves of the shots, which is all the learning rule looks at.
+
+`replay` follows step 4 of M. Faryad's protocol, arXiv:2610.41268: does the device teach the player something that has nothing to do
+with the circuits we sent, such as a drift from job to job or a bias of the readout? A second learner sees the same positions and
+gets the same bits, but inside each job the answers are dealt to the circuits in random order. Fixed before the first run: 20
+random orders, 120 jobs, 4,000 games against the greedy player. The bits teach through the circuits if the real order beats
+all 20 (p = 1/21).
 """
 import argparse
+import copy
 import hashlib
 import json
 import tempfile
@@ -117,9 +125,34 @@ def curve(a):
     (ROOT / f"results/shogi_curve_{name}.json").write_text(json.dumps(out, indent=1))
 
 
+def replay(a):
+    """All learners look at the boards of the real run; only the assignment of answers to circuits differs."""
+    out = []
+    with tempfile.TemporaryDirectory() as folder:
+        real, true = trainer(folder, "recorded"), recording()
+        real.answer = true
+        others = []
+        for k in range(20):
+            (Path(folder) / str(k)).mkdir()
+            t, rng = trainer(Path(folder) / str(k), "recorded"), np.random.default_rng(100 + k)
+            t.answer = lambda step, jobs, rng=rng: rng.permutation(true(step, jobs))
+            others.append(t)
+        for _ in range(UPDATES):
+            boards = copy.deepcopy(real.boards)
+            real.update(save=False)
+            for t in others:
+                t.boards = copy.deepcopy(boards)
+                t.update(save=False)
+        assert np.array_equal(real.net.W.astype(np.float16), stored("ibm_kingston").W.astype(np.float16))
+        for t in (real, *others):
+            out.append({foe: float(sp.matches((100, sp.player(t.net)), (who, sp.player()), 4000, seed=8000)[0].mean()) for foe, who in (("random", 0), ("greedy", 1))})
+            print(out[-1], flush=True)
+    (ROOT / "results/shogi_replay.json").write_text(json.dumps(dict(real=out[0], shuffled=out[1:]), indent=1))
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=["fetch", "curve"])
+    ap.add_argument("part", choices=["fetch", "curve", "replay"])
     ap.add_argument("source", nargs="?", default="qpu", choices=list(DEVICE))
     ap.add_argument("--seed", type=int, default=0)
     a = ap.parse_args()

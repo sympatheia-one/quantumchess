@@ -326,3 +326,7 @@
 {"stage": "confirm", "model": "coins", "n": 2, "lr": 0.008, "seed": 15, "steps": 20000, "rms": 0.15587673886609701, "r2": 0.9159115522962566, "move_spread": 0.17432567984262948, "same": 0.2823125, "lost": 0.14823280894472668}
 {"stage": "confirm", "model": "coins", "n": 2, "lr": 0.008, "seed": 16, "steps": 20000, "rms": 0.15580733020974358, "r2": 0.915986421282921, "move_spread": 0.17432567984262948, "same": 0.2830625, "lost": 0.14609142169531242}
 {"stage": "confirm", "model": "coins", "n": 2, "lr": 0.008, "seed": 17, "steps": 20000, "rms": 0.15539303436163918, "r2": 0.9164326159661208, "move_spread": 0.17432567984262948, "same": 0.2886875, "lost": 0.14341041425806794}
+{"stage": "games", "n": 1, "seed": 12, "rival": "bits+", "duel": 0.6885, "qubits_greedy": 0.827, "rival_greedy": 0.606}
+{"stage": "games", "n": 1, "seed": 10, "rival": "bits+", "duel": 0.6955, "qubits_greedy": 0.7885, "rival_greedy": 0.5655}
+{"stage": "games", "n": 1, "seed": 11, "rival": "bits+", "duel": 0.792, "qubits_greedy": 0.7745, "rival_greedy": 0.6165}
+{"stage": "games", "n": 1, "seed": 13, "rival": "bits+", "duel": 0.6905, "qubits_greedy": 0.8075, "rival_greedy": 0.5935}
