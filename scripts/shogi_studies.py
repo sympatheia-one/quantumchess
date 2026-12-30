@@ -429,6 +429,28 @@ def rules(a):
     return result
 
 
+def worth(a):
+    """What the weights think of each piece: how much a position gains when one piece moves from their hand to ours."""
+    r, p, boards, out = random.Random(3), Position(), [], {}
+    while len(boards) < 6000:
+        if not p.legal_moves or r.random() < 0.01:
+            p = Position()
+        boards.append(p)
+        p = p.push(r.choice(p.legal_moves))
+    nets = {k: primed(k) for k in checkpoints()}
+    for i, name in enumerate("PSGBR"):
+        before = [q for q in boards if q.hands[1][i] and q.hands[0][i] < 2][:a.positions]
+        after = []
+        for q in before:
+            ours, theirs = (list(h) for h in q.hands)
+            ours[i], theirs[i] = ours[i] + 1, theirs[i] - 1
+            after.append(Position(q.board, (tuple(ours), tuple(theirs)), q.side))
+        gain = {k: net.values(after) - net.values(before) for k, net in nets.items()}
+        out[name] = {str(k): dict(mean=float(g.mean()), ci=float(1.96 * g.std(ddof=1) / math.sqrt(len(g)))) for k, g in gain.items()}
+        print(name, {k: round(v["mean"], 3) for k, v in out[name].items()}, flush=True)
+    return dict(positions=a.positions, gain=out)
+
+
 def openings(a):
     """Does the result hold for other openings, both colours and an even longer random start?"""
     net, out = primed(), []
@@ -442,7 +464,7 @@ def openings(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=["ladder", "noise", "shots", "mates", "replies", "fairy", "stream", "device", "openings", "rules", "magic"])
+    ap.add_argument("part", choices=["ladder", "noise", "shots", "mates", "replies", "fairy", "stream", "device", "openings", "rules", "magic", "worth"])
     ap.add_argument("--games", type=int, default=200)
     ap.add_argument("--positions", type=int, default=300)
     ap.add_argument("--seconds", type=float, default=300)

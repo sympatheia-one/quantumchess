@@ -1,7 +1,9 @@
+\newcommand{\armCircuitMean}{40\%}
 \newcommand{\armCoinDeviceTwo}{3\%}
-\newcommand{\armCoinLabels}{48\%}
-\newcommand{\armCoinLabelsTwo}{2\%}
-\newcommand{\armSeeds}{up to three}
+\newcommand{\armCoinLabels}{50\%}
+\newcommand{\armCoinLabelsTwo}{3\%}
+\newcommand{\armSeeds}{three}
+\newcommand{\armUntrainedGreedy}{40\%}
 \newcommand{\armUntrainedTwo}{3\%}
 \newcommand{\chipEngineGames}{ten}
 \newcommand{\chipEnginePerMove}{0.9}
@@ -17,7 +19,8 @@
 \newcommand{\corrTen}{0.994}
 \newcommand{\designFew}{26 to 30\%}
 \newcommand{\designMany}{77 to 83\%}
-\newcommand{\devControlSentence}{With a coin-flip QPU the same training ends at 53\% and 5\%.}
+\newcommand{\devCoinEnd}{53\%}
+\newcommand{\devControlSentence}{With random bits in place of the QPU the same training ends at 53\% and 5\%.}
 \newcommand{\devEnd}{92\%}
 \newcommand{\devEndTwo}{28\%}
 \newcommand{\devFrom}{25{,}600}
@@ -25,21 +28,21 @@
 \newcommand{\devStart}{58\%}
 \newcommand{\devStartTwo}{6\%}
 \newcommand{\devUpdates}{956}
-\newcommand{\draftNote}{\par\smallskip{\small\color{red}Draft of 30 December 2026. Results marked \pending{} are still being measured, and Section~\ref{sec:arms} rests on one or two of three planned runs.}}
-\newcommand{\eloGain}{1020}
+\newcommand{\draftNote}{\par\smallskip{\small\color{red}Draft of 30 December 2026. Results marked \pending{} are still being measured.}}
+\newcommand{\eloGain}{1015}
 \newcommand{\engineChipAfter}{\pending{}}
-\newcommand{\engineChipBefore}{\pending{}}
+\newcommand{\engineChipBefore}{17\%}
 \newcommand{\engineCi}{10}
-\newcommand{\engineCoin}{\pending{}}
+\newcommand{\engineCoin}{18 to 26\%}
 \newcommand{\engineGames}{100}
 \newcommand{\engineLowAfter}{100\%}
 \newcommand{\engineLowBefore}{17\%}
-\newcommand{\engineSim}{\pending{}}
+\newcommand{\engineSim}{38 to 64\%}
 \newcommand{\engineZeroAfter}{52\%}
 \newcommand{\engineZeroBefore}{0\%}
-\newcommand{\ensembleSentence}{Two circuits that vote score 31\% and four score \pending{}.}
+\newcommand{\ensembleSentence}{Two circuits that vote score 37\% (31, 45, 36) and four score 46\% (45, 43, 50), no clear gain over one at this length of training.}
 \newcommand{\entMean}{0.39}
-\newcommand{\entangleSentence}{The circuit scores 36\% (35, 38), and the same circuit without CZ gates 50\%. A classical network with one tanh layer and the same table scores 55\%, and a purely linear function of the table 50\%. So the circuit is not better than these classical stand-ins; the skill is in the table and in how it is trained.}
+\newcommand{\entangleSentence}{The circuit scores 40\% (35, 38, 48); the numbers in brackets are the single runs. Without CZ gates it scores 44\% (50, 37, 44), a difference that three runs cannot tell from chance. A classical network, with one tanh layer in place of the circuit and the same table, scores 54\% (55, 55, 53), and a purely linear function of the table 53\% (50, 53, 57). Every classical run ends ahead of every run of the circuit. So the skill is in the table and in the self-play, and the circuit is the slower learner.}
 \newcommand{\evBits}{5.35}
 \newcommand{\evCircuit}{188}
 \newcommand{\evCircuits}{20{,}900}
@@ -55,11 +58,14 @@
 \newcommand{\evSameCoin}{10\%}
 \newcommand{\evSameQpu}{82\%}
 \newcommand{\evSameSwapped}{9\%}
+\newcommand{\exactGames}{3{,}000}
+\newcommand{\exactList}{84\%, 88\%, 83\%, 80\% and 84\%}
+\newcommand{\exactPool}{84\%}
 \newcommand{\expErr}{{-14}}
 \newcommand{\expSteps}{3{,}000}
 \newcommand{\expTypical}{0.0001}
 \newcommand{\fairySentence}{At full strength the engine wins most games, and the trained circuit still takes 9\% of the points.}
-\newcommand{\faultProb}{0.069}
+\newcommand{\faultProb}{0.072}
 \newcommand{\gameMinutes}{1.3}
 \newcommand{\hwAfterGreedy}{\pending{}}
 \newcommand{\hwAfterRandom}{\pending{}}
@@ -122,26 +128,21 @@
 \newcommand{\moveSeconds}{2.6}
 \newcommand{\nParams}{84{,}946}
 \newcommand{\nPositions}{5.1 million}
-\newcommand{\noiseExactBig}{88\%}
 \newcommand{\noiseOne}{83\%}
-\newcommand{\noiseOneShare}{95\%}
-\newcommand{\noiseSentence}{Between no noise and ten times the noise of a Heron the score against the two-ply search moves only from 88\% to 82\%, within the error bars of single matches. At thirty times it is 80\%, and at a hundred times the player falls to 3\%, no better than with coin flips.}
-\newcommand{\noiseZero}{88\%}
+\newcommand{\noiseSentence}{Between no noise and ten times the noise of a Heron the score against the two-ply search moves from 88\% to 82\%, each $\pm$ 4. The first number is a lucky one: over all our matches the player without noise averages 84\%. So this much noise costs a few points at most. At thirty times it is 80\%, and at a hundred times the player falls to 3\%, no better than with random bits.}
 \newcommand{\oneFive}{11\%}
 \newcommand{\oneTen}{13\%}
 \newcommand{\oneTwenty}{8\%}
 \newcommand{\openingsSentence}{Strength depends somewhat on how a game begins: against the two-ply search the player scores between 76\% and 94\% when games start after 0 to 12 random plies.}
-\newcommand{\orAnswers}{2.5}
-\newcommand{\orDrops}{300}
+\newcommand{\orAnswers}{14.7}
+\newcommand{\orDrops}{1{,}800}
 \newcommand{\orGates}{92{,}373}
-\newcommand{\orPositions}{1{,}200}
+\newcommand{\orPositions}{7{,}200}
 \newcommand{\orQubits}{145}
 \newcommand{\orToffoli}{1.4}
 \newcommand{\orWork}{23}
 \newcommand{\replySentence}{In simulation this second look pays: the two-ply player takes 72\% of the points from the one-ply player, and 73\% from the three-ply search.}
 \newcommand{\resultsSentence}{In 1000 games each it scores 99.8\% against the random mover, 99.8\% against the greedy one, 84.2\% against a two-ply and 53.3\% against a three-ply material search; it started from 72.6\%, 35.8\%, 2.8\% and 0.9\%.}
-\newcommand{\sGreedyEnd}{100\%}
-\newcommand{\sGreedyStart}{36\%}
 \newcommand{\sRandomStart}{73\%}
 \newcommand{\sTwoEnd}{84\%}
 \newcommand{\sTwoStart}{3\%}
@@ -149,10 +150,20 @@
 \newcommand{\shotsSentence}{The right panel shows that few shots suffice for play. With 4 per circuit the player scores 38\% against the search, with 64 it scores 80\%, and with 1024 85\%.}
 \newcommand{\simEngineCi}{11}
 \newcommand{\simEngineScore}{50\%}
-\newcommand{\sizeSentence}{Two qubits score 52\%, four 40\% and eight 44\%; one layer instead of three scores 50\%. Bigger circuits do not play better here.}
+\newcommand{\sizeSentence}{Two qubits score 43\% (52, 41, 35), four 43\% (40, 49, 41) and eight 38\% (44, 32, 38), all within the spread of the runs. One layer instead of three scores 53\% (50, 55, 55), better than any run with three. Bigger circuits do not play better here.}
 \newcommand{\slopeOne}{0.98}
 \newcommand{\slopeTen}{0.78}
 \newcommand{\streamLoose}{60}
 \newcommand{\trainMinutes}{35}
+\newcommand{\wAll}{339{,}784}
+\newcommand{\wFileKb}{626}
+\newcommand{\wRms}{0.38}
+\newcommand{\wUsed}{1{,}768}
 \newcommand{\wonEnd}{97\%}
 \newcommand{\wonStart}{33\%}
+\newcommand{\worthBishop}{0.30}
+\newcommand{\worthGold}{0.34}
+\newcommand{\worthN}{300}
+\newcommand{\worthPawn}{0.10}
+\newcommand{\worthRook}{0.42}
+\newcommand{\worthSilver}{0.23}

@@ -1,0 +1,65 @@
+[
+ {
+  "skill": -20,
+  "player": "before",
+  "positions": 0,
+  "plies": 1,
+  "games": 200,
+  "score": 0.17,
+  "ci": 0.05206209967166346
+ },
+ {
+  "skill": -20,
+  "player": "coin",
+  "positions": 960,
+  "plies": 1,
+  "games": 200,
+  "score": 0.175,
+  "ci": 0.056365599509637154
+ },
+ {
+  "skill": -20,
+  "player": "coin_seed1",
+  "positions": 960,
+  "plies": 1,
+  "games": 200,
+  "score": 0.26,
+  "ci": 0.05823635575234024
+ },
+ {
+  "skill": -20,
+  "player": "coin_seed2",
+  "positions": 960,
+  "plies": 1,
+  "games": 200,
+  "score": 0.24,
+  "ci": 0.05987898908075632
+ },
+ {
+  "skill": -20,
+  "player": "sim1ibm_kingston",
+  "positions": 960,
+  "plies": 1,
+  "games": 200,
+  "score": 0.645,
+  "ci": 0.06158023098758926
+ },
+ {
+  "skill": -20,
+  "player": "sim1ibm_kingston_seed1",
+  "positions": 960,
+  "plies": 1,
+  "games": 200,
+  "score": 0.375,
+  "ci": 0.06477412190594997
+ },
+ {
+  "skill": -20,
+  "player": "sim1ibm_kingston_seed2",
+  "positions": 960,
+  "plies": 1,
+  "games": 200,
+  "score": 0.535,
+  "ci": 0.06571087882504384
+ }
+]

@@ -68,7 +68,7 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 const $=i=>document.getElementById(i),S=Shogi,KANJI=' 歩銀金角飛玉と全馬龍',LAT=' PSGBRK',NAME=['','pawn','silver','gold','bishop','rook','king','promoted pawn','promoted silver','promoted bishop','promoted rook'];
 const ROUNDS=Object.keys(WEIGHTS).map(Number).sort((a,b)=>a-b),nets={},net=r=>nets[r]??=S.load(WEIGHTS[r]);
 const short=n=>n===0?'none':n<1e6?Math.round(n/1e3)+' k':(n/1e6).toFixed(1)+' M';
-const NOISES=[['0','perfect'],['1','Heron'],['10','Heron, 10 × errors'],['30','30 × errors'],['coin','coin flips']];
+const NOISES=[['0','perfect'],['1','Heron'],['10','Heron, 10 × errors'],['30','30 × errors'],['coin','random bits']];
 let st={round:ROUNDS.at(-1),noise:'1',human:0,moves:[]},line=[S.start()],from=null,last=null,think=null,pick=0,piece=0,busy=false,auto=false,run=0;
 const now=()=>line.at(-1);
 const replay=ms=>{line=[S.start()];for(const t of ms){const p=now(),m=S.legal(p).find(m=>S.text(p,m)===t);if(!m)return false;line.push(S.push(p,m))}return true};
