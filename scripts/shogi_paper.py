@@ -445,6 +445,32 @@ def device_figure():
     macro("devControlSentence", f"With random bits in place of the QPU the same training ends at {pct(c['greedy']['score'])} and {pct(c['search 2']['score'])}.")
 
 
+def relearn_figure():
+    """What the circuit had learned after every ten jobs on the QPU, next to simulated runs and to runs on random bits."""
+    get = lambda pat: [load(f.stem[6:]) for f in sorted(R.glob(f"shogi_curve_{pat}*.json"))]
+    real, sims, coins = get("ibm_kingston")[0], get("sim1ibm_kingston"), get("coin")
+    assert len(sims) == len(coins) == 3
+    fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.7), gridspec_kw=dict(wspace=0.12), sharey=True)
+    for ax, foe, title in zip(axes, ("random", "greedy"), ("Against the random mover", "Against the greedy player")):
+        for runs, style in ((coins, dict(color=SOFT, ls="--", lw=1.1, label="random bits")), (sims, dict(color=ORANGE, lw=1.1, label="simulated QPU"))):
+            for k, run in enumerate(runs):
+                ax.plot([x["update"] for x in run["log"]], [x[foe]["score"] for x in run["log"]], **{**style, "label": style["label"] if k == 0 else None})
+        ax.plot([x["update"] for x in real["log"]], [x[foe]["score"] for x in real["log"]], "o-", color=BLUE, ms=4, label="ibm_kingston")
+        ax.set(xlabel="jobs", title=title, ylim=(0, 1.04), xticks=range(0, 121, 20))
+    axes[0].set_ylabel("score")
+    axes[1].legend(*[x[::-1] for x in axes[1].get_legend_handles_labels()], loc="upper left", fontsize=7.5)
+    save(fig, "shogi_relearn")
+    end = lambda run: run["log"][-1]["greedy"]["score"]
+    at = lambda run, foe: [x[foe]["score"] for x in run["log"]]
+    g, k = at(real, "greedy"), int(np.argmax(at(real, "greedy")))
+    assert all(min(at(r, "greedy")[1:4]) < at(r, "greedy")[0] - .05 for r in [real] + sims)
+    highs = sorted(max(at(r, "random")) for r in coins)
+    assert highs[1] < .8 < highs[2] and max(max(at(r, "greedy")) for r in coins) < min(max(at(r, "greedy")) for r in [real] + sims) - .1
+    macro("relearnSentence", f"The curves are not smooth. On the QPU and in all three simulated runs the circuit first gets worse: the QPU run falls to {pct(min(g))} against the greedy player before it turns. It peaks at {pct(g[k])} after {10 * k} jobs; we report the end, as planned, and not the peak. "
+          f"One run on random bits climbs to {pct(highs[2])} against the random mover before it falls back, so that opponent alone would be a weak test. Against the greedy player no run on random bits ever gets beyond {pct(max(max(at(r, 'greedy')) for r in coins))}.")
+    assert end(real) > max(map(end, coins)) + .2 and min(map(end, sims)) > max(map(end, coins)) + .1
+
+
 def hardware_figure():
     """The real QPU next to a simulation with the error rates of that QPU on that day."""
     chips = [c for c in ("ibm_kingston", "ibm_fez") if (R / f"shogi_hw_values_{c}.json").exists()]
@@ -598,6 +624,17 @@ def sentences():
     macro("hwGamesSentence", f"It scored {M['hwRealScore']} $\\pm$ {M['hwRealScoreCi']}, and the simulated player {M['hwSimScore']} $\\pm$ {M['hwSimScoreCi']}. In {M['hwRealSame']} of {M['hwDecisions']} decisions the QPU chose the same move as exact arithmetic, and where it did not, it gave away little.")
     if MACROS["hwDuel"] == PENDING:
         macro("hwLearnSentence", PENDING)
+    else:
+        l, engine = load(f"hw_learn_ibm_kingston_{LEARN}"), {r["player"]: r for r in load("fairy_chip")}
+        kin = {"coin": [], "sim1ibm_kingston": []}
+        for name, r in engine.items():
+            kin.setdefault(name.split("_seed")[0], []).append(r["score"])
+        assert min(l["after"][k]["score"] for k in ("random", "greedy")) > .6 and l["after"]["greedy"]["score"] > l["before"]["greedy"]["score"] + .2
+        assert engine["ibm_kingston"]["score"] - engine["ibm_kingston"]["ci"] > max(kin["coin"] + kin["before"]) and s(l["after"]) < .1
+        assert min(kin["sim1ibm_kingston"]) < engine["ibm_kingston"]["score"] < max(kin["sim1ibm_kingston"])
+        macro("hwLearnSentence", f"It is not enough: with random bits the score against the greedy player stays where it was or falls, {M['hwCoinGreedy']}. The circuit that learned on the QPU goes from {M['hwBeforeGreedy']} to {M['hwAfterGreedy']} against the greedy player and from {M['hwBeforeRandom']} to {M['hwAfterRandom']} against the random mover. "
+              f"Against its untrained self it scores {M['hwDuel']}, and against Fairy-Stockfish at its weakest level {M['engineChipAfter']}, up from {M['engineChipBefore']}. Three simulated runs end in the same region and spread widely, so one real run cannot tell the machine from its simulation. "
+              f"It is still a beginner: the two-ply search, which gave away {pct(s(l['before']))} before, gives away {pct(s(l['after']))}.")
     arms = {}
     for line in (R / "shogi_arms.jsonl").read_text().splitlines():
         x = json.loads(line)
@@ -613,7 +650,7 @@ def sentences():
 
 
 if __name__ == "__main__":
-    overview_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
+    overview_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))
