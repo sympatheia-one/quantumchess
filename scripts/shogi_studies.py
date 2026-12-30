@@ -155,8 +155,9 @@ def mates(a):
     rng, found, looked = random.Random(5), [], 0
     out = np.empty((256, 3), np.int64)
     t = time.time()
-    strong = primed()
-    args = strong.W, strong.c, strong.n, strong.layers, 0, 0, 0, sp.IDEAL
+    # Who plays the games matters: a player's own blind spots are over-represented among the mates it walked into, so the
+    # positions come from a two-ply material search by default and not from any player under test. --source K takes snapshot K.
+    who, args = rival("search 2") if a.source is None else circuit_player(Net.load(list(checkpoints().values())[a.source]))
     while len(found) < a.positions and time.time() - t < a.seconds:
         s, r = sp.START.copy(), sp.seeds(rng.randrange(2 ** 31), 1)[0]
         for ply in range(60):                               # positions from lively games: half the moves are random
@@ -173,23 +174,44 @@ def mates(a):
             if rng.random() < 0.5:
                 keys, checks = np.zeros(70, np.uint64), np.zeros(70, bool)
                 keys[0] = 1
-                i, _ = sp.pick(s, keys, checks, 0, out.copy(), n, 100, *args, r)
+                i, _ = sp.pick(s, keys, checks, 0, out.copy(), n, who, *args, r)
             s = sp.step(s, *out[i])
     print(len(found), "positions out of", looked, round(time.time() - t), "s", flush=True)
     players = {f"round {i}": circuit_player(Net.load(p)) for i, p in enumerate(checkpoints().values())}
     players |= {name: rival(name) for name in RIVALS}
     hit = {}
     for name, (who, rest) in players.items():
-        r, ok = sp.seeds(1, 1)[0], []
-        for s, good, n in found:
-            keys, checks = np.zeros(70, np.uint64), np.zeros(70, bool)
-            keys[0] = 1
-            n = sp.legal(s, out)
-            i, _ = sp.pick(s, keys, checks, 0, out.copy(), n, who, *rest, r)
-            ok.append(tuple(out[i]) in good)
-        hit[name] = dict(found=float(np.mean(ok)), ci=float(1.96 * np.std(ok) / math.sqrt(len(ok))))
-        print(name, hit[name], flush=True)
-    return dict(positions=len(found), looked=looked, chance=float(np.mean([len(g) / n for _, g, n in found])), players=hit)
+        ok, won, mating, chosen = [], [], [], []
+        for g, (s, good, n) in enumerate(found):
+            r = sp.seeds(g, 1)[0]
+            keys, checks, t = np.zeros(200, np.uint64), np.zeros(200, bool), s
+            keys[0], result = sp.key(s), 0.5
+            for ply in range(100):                          # play on against the two-ply search: is the win kept?
+                n = sp.legal(t, out)
+                mine = ply % 2 == 0
+                if n == 0:                                  # mated
+                    result = 0.0 if mine else 1.0
+                    break
+                i, v = sp.pick(t, keys, checks, ply, out.copy(), n, *((who, *rest) if mine else (2, *sp.player())), r)
+                if ply == 0:
+                    ok.append(tuple(out[i]) in good)
+                    if who == 100:
+                        after = np.array([sp.step(s, *m) for m in good])
+                        mating.append(-sp.evaluate(after, *rest, r).min())
+                        chosen.append(min(v, 1.0))
+                t = sp.step(t, *out[i])
+                end = sp.repetition(keys, checks, ply, t)
+                keys[ply + 1], checks[ply + 1] = sp.key(t), sp.in_check(t)
+                if end != 2:                                # fourth occurrence; `end` is for the side to move next
+                    result = 0.5 - 0.5 * end if mine else 0.5 + 0.5 * end
+                    break
+            won.append(result)
+        hit[name] = dict(found=float(np.mean(ok)), ci=float(1.96 * np.std(ok) / math.sqrt(len(ok))), won=float(np.mean(won)),
+                         won_ci=float(1.96 * np.std(won) / math.sqrt(len(won))))
+        if mating:
+            hit[name] |= dict(value_mate=float(np.mean(mating)), value_chosen=float(np.mean(chosen)))
+        print(name, {k: round(v, 3) for k, v in hit[name].items()}, flush=True)
+    return dict(source=a.source, positions=len(found), looked=looked, chance=float(np.mean([len(g) / n for _, g, n in found])), players=hit)
 
 
 def replies(a):
@@ -429,6 +451,7 @@ if __name__ == "__main__":
     ap.add_argument("--updates", type=int, default=10 ** 9)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--shots", type=int, default=64)
+    ap.add_argument("--source", type=int, help="mates: snapshot that plays the games")
     ap.add_argument("--skills", type=int, nargs="+", default=[-20, -10, 0, 5, 10, 20], help="levels of Fairy-Stockfish")
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=0)

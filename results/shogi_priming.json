@@ -1,0 +1,50 @@
+[
+ {
+  "positions": 0,
+  "loss": null,
+  "random": 0.726,
+  "greedy": 0.3575,
+  "search 2": 0.028,
+  "search 3": 0.009
+ },
+ {
+  "positions": 25600,
+  "loss": 0.024440748370077682,
+  "random": 0.9355,
+  "greedy": 0.592,
+  "search 2": 0.041,
+  "search 3": 0.005
+ },
+ {
+  "positions": 89600,
+  "loss": 0.02426399012702268,
+  "random": 0.972,
+  "greedy": 0.667,
+  "search 2": 0.0875,
+  "search 3": 0.023
+ },
+ {
+  "positions": 320000,
+  "loss": 0.01881881964397593,
+  "random": 0.993,
+  "greedy": 0.8605,
+  "search 2": 0.302,
+  "search 3": 0.066
+ },
+ {
+  "positions": 1280000,
+  "loss": 0.012207775485701738,
+  "random": 1.0,
+  "greedy": 0.987,
+  "search 2": 0.659,
+  "search 3": 0.31
+ },
+ {
+  "positions": 5120000,
+  "loss": 0.013379938937943214,
+  "random": 0.998,
+  "greedy": 0.998,
+  "search 2": 0.8415,
+  "search 3": 0.533
+ }
+]

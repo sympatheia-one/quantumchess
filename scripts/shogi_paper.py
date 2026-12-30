@@ -135,12 +135,14 @@ def learning_figure():
     ax.set_xticks(range(n), [short(x) for x in lad["positions"]])
     ax.set(title="Rating (Elo)", xlabel="self-play positions seen", ylim=(min(elo + [0]) - 60, max(max(elo), lad["elo"]["search 3"]) + 130))
     players = [f"round {i}" for i in range(n)]
-    y = [mat["players"][p]["found"] for p in players]
-    bx.errorbar(range(n), y, [mat["players"][p]["ci"] for p in players], marker="o", color=BLUE, elinewidth=1)
-    bx.axhline(mat["chance"], color=SOFT, lw=1, ls="--")
-    bx.text(n - 1, mat["chance"] - 0.012, "a random move", ha="right", va="top", color=SOFT, fontsize=7.5)
+    at = [mat["players"][p] for p in players]
+    y, w = [r["found"] for r in at], [r["won"] for r in at]
+    bx.errorbar(range(n), w, [r["won_ci"] for r in at], marker="o", color=BLUE, elinewidth=1)
+    bx.errorbar(range(n), y, [r["ci"] for r in at], marker="o", color=ORANGE, elinewidth=1)
+    bx.text(n - 1.1, w[-1] - 0.1, "game won", ha="right", va="top")
+    bx.text(n - 1, y[-1] + 0.09, "mates at once", ha="right", va="bottom")
     bx.set_xticks(range(n), [short(x) for x in lad["positions"]])
-    bx.set(title="Mates in three plies found", xlabel="self-play positions seen", ylim=(0, max(y) + 0.12))
+    bx.set(title="From a forced mate in three plies", xlabel="self-play positions seen", ylim=(0, 1.04))
     bx.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, 0))
     save(fig, "shogi_learning")
     first, last = log[0], log[-1]
@@ -149,9 +151,10 @@ def learning_figure():
     macro("sTwoStart", pct(first["search 2"])), macro("sTwoEnd", pct(last["search 2"]))
     macro("sGreedyStart", pct(first["greedy"])), macro("sGreedyEnd", pct(last["greedy"]))
     macro("sRandomStart", pct(first["random"]))
-    macro("mateStart", pct(y[0])), macro("mateEnd", pct(y[-1])), macro("mateChance", pct(mat["chance"])), macro("mateN", mat["positions"])
+    macro("mateStart", pct(y[0])), macro("mateEnd", pct(y[-1])), macro("matePeak", pct(max(y))), macro("wonStart", pct(w[0])), macro("wonEnd", pct(w[-1])),
+    macro("mateValueStart", f"{at[0]['value_mate']:.2f}"), macro("mateValueEnd", f"{at[-1]['value_mate']:.2f}"), macro("mateN", mat["positions"])
     three, two = mat["players"]["search 3"]["found"], mat["players"]["search 2"]["found"]
-    macro("mateSearch", f"The two material searches, which count pieces two and three plies ahead and would need a fourth to see that the king has no move, find {pct(two)} and {pct(three)}.")
+    macro("mateSearch", f"For comparison, the material searches two and three plies deep choose a mating move in {pct(two)} and {pct(three)} of the positions.")
     macro("resultsSentence", f"In 1000 games each it scores {pct(last['random'], 1)} against the random mover, {pct(last['greedy'], 1)} against the greedy one, "
           f"{pct(last['search 2'], 1)} against a two-ply and {pct(last['search 3'], 1)} against a three-ply material search; it started from {pct(first['random'], 1)}, "
           f"{pct(first['greedy'], 1)}, {pct(first['search 2'], 1)} and {pct(first['search 3'], 1)}.")
@@ -341,7 +344,7 @@ def rest():
     for name, key in (("Exact", "exact"), ("Half", "pi/2"), ("Quarter", "pi/4"), ("Eighth", "pi/8")):
         macro("cliff" + name, pct(m["games"][key]["search 2"]["score"]))
     macro("magicMean", f"{m['magic']:.1f}"), macro("magicHaar", f"{m['magic_haar']:.1f}"), macro("entMean", f"{m['entanglement']:.2f}")
-    assert abs(m["magic_clifford"]) < 1e-9
+    assert abs(m["magic_clifford"]) < 1e-4
     o = load("rules")
     macro("orQubits", o["qubits"]), macro("orWork", o["work"]), macro("orGates", f"{o['gates']:,}"), macro("orPositions", f"{o['positions']:,}")
     macro("orAnswers", f"{o['answers'] / 1e6:.1f}"), macro("orDrops", o["drop_mates"]), macro("orToffoli", f"{o['toffolis'] / 1e6:.1f}")

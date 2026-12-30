@@ -1,0 +1,42 @@
+[
+ {
+  "random_moves": 0,
+  "score": 0.935,
+  "first": 0.92,
+  "second": 0.95,
+  "ci": 0.033123771560983846,
+  "games": 200
+ },
+ {
+  "random_moves": 2,
+  "score": 0.84,
+  "first": 0.83,
+  "second": 0.85,
+  "ci": 0.04594496488169077,
+  "games": 200
+ },
+ {
+  "random_moves": 4,
+  "score": 0.8325,
+  "first": 0.89,
+  "second": 0.775,
+  "ci": 0.046226507547077356,
+  "games": 200
+ },
+ {
+  "random_moves": 8,
+  "score": 0.775,
+  "first": 0.83,
+  "second": 0.72,
+  "ci": 0.0528113662391005,
+  "games": 200
+ },
+ {
+  "random_moves": 12,
+  "score": 0.765,
+  "first": 0.79,
+  "second": 0.74,
+  "ci": 0.05109346159913044,
+  "games": 200
+ }
+]
