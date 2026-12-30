@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Play quantum minishogi</title>
+<meta name="claude:search" content="Play minishogi, 5 by 5 Japanese chess, against a six-qubit quantum circuit that taught itself by self-play. Choose how much training it has had and how noisy the chip is, then see the measured value of every move, the bitstrings behind it and how each piece turns the qubits. A dark lacquer page with a wooden board and kanji pieces.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:dark;--bg:#231013;--deep:#190a0d;--ink:#fbf1e6;--soft:#d3b9ab;--rule:#54302f;--wood:#e2b566;--line:#6b431a;--koma:#f6dfae;--edge:#b98a45;
+--red:#ff6a4d;--pick:#fff3c4;--bar:#e2b566;--s1:#5aa2f0;--s2:#e66767;--s3:#1baf7a;--s4:#c98500}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Shippori Mincho B1",Georgia,serif;font-weight:800;line-height:1.08;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(25px,3vw,36px)}h3{font-size:17px;font-weight:700;margin:22px 0 6px}
+p{max-width:66ch;margin:10px 0}.soft{color:var(--soft)}a{color:var(--wood)}
+section{padding:clamp(20px,3.4vw,48px) max(4vw,16px)}section>*{max-width:1180px;margin-inline:auto}.deep{background:var(--deep)}
+.two{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.6vw,52px);align-items:start}
+#board{width:100%;max-height:92vh;display:block;touch-action:manipulation}
+#board [data-s]{cursor:pointer;outline:none}#board text{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Noto Serif CJK JP",serif;font-weight:800;user-select:none}
+#board .sm{font-family:"Zen Kaku Gothic New",system-ui,sans-serif;font-weight:700}
+label,legend{font-size:15px;color:var(--soft);display:block;padding:0;margin:0 0 5px}fieldset{border:0;padding:0;margin:14px 0 0}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+button{font:500 15px "Zen Kaku Gothic New",system-ui,sans-serif;min-height:44px;min-width:44px;padding:7px 13px;border:1px solid var(--rule);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--wood);border-color:var(--wood);color:#24110a;font-weight:700}button:disabled{opacity:.45;cursor:default}
+button:focus-visible,#board [data-s]:focus-visible>rect{outline:3px solid var(--red);outline-offset:2px;stroke:var(--red);stroke-width:4}
+#say{font-size:19px;font-weight:500;margin:18px 0 8px;min-height:3em}
+.row{display:grid;grid-template-columns:62px minmax(0,1fr) 104px;gap:10px;align-items:center;width:100%;min-height:34px;padding:2px 6px;border:0;text-align:left;font-variant-numeric:tabular-nums}
+.row[aria-pressed=true]{background:#442323;color:var(--ink);font-weight:500}.row span:last-child{color:var(--soft);text-align:right}
+.track{position:relative;height:14px;background:var(--rule);border-radius:0 4px 4px 0}.track i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:0 4px 4px 0}
+.track b{position:absolute;top:6px;height:2px;background:var(--ink)}
+#moves{min-height:214px}
+svg{display:block;width:100%}.key{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-size:15px}
+.scroll{overflow-x:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}td,th{padding:6px 14px 6px 0;text-align:right;border-bottom:1px solid var(--rule)}td:first-child,th:first-child,.words td,.words th{text-align:left}
+summary{cursor:pointer;min-height:44px;padding-top:10px}
+#ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:44px}#ask[hidden]{display:none}
+.tip{position:fixed;pointer-events:none;background:var(--ink);color:#24110a;padding:6px 10px;border-radius:6px;font-size:14px;line-height:1.4;white-space:pre-line;z-index:9}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}#say{font-size:18px}.row{grid-template-columns:54px minmax(0,1fr) 96px}}
+</style></head><body>
+<section><div class="two">
+<svg id="board" viewBox="0 0 500 660" role="group" aria-label="Minishogi board"></svg>
+<div><h1>Play quantum minishogi</h1>
+<p class="soft">Each of its moves is chosen by measuring one small quantum circuit per legal move. It learned by playing itself. The circuits are simulated here in your browser, with the error rates of an IBM Heron chip.</p>
+<fieldset><legend>Its training, in self-play positions</legend><div class="seg" id="round"></div></fieldset>
+<fieldset><legend>The chip</legend><div class="seg" id="noise"></div></fieldset>
+<p id="say" aria-live="polite"></p><div id="ask" hidden></div>
+<div class="seg"><button id="new">New game</button><button id="swap">New game, it starts</button><button id="undo">Take back</button><button id="watch">Let it play itself</button></div>
+<h3 id="mt">Measured value of its moves</h3><div id="moves"></div></div>
+</div></section>
+
+<section class="deep"><h2>A board is a stream of twelve rotations</h2>
+<div class="two"><div><p>Every piece, on the board or in hand, turns every qubit by a learned angle. The turns add up, so the pieces can arrive in any order. Below are all 42 angles of one circuit for the move selected above: hands show the sum, the coloured hand shows what one piece adds. Pick a piece.</p>
+<div class="seg" id="pieces"></div></div>
+<div><svg id="dials" viewBox="0 0 560 420" role="img" aria-label="Rotation angles of six qubits"></svg></div></div>
+<h3 id="ht">What was measured</h3><svg id="hist" height="190" role="img" aria-label="Counts of measured bitstrings"></svg>
+<p class="soft">Each bar is one of the 64 bitstrings, ordered by its learned score from −1 (the side to move is losing) to 1. The value of the board is the average score over all shots.</p></section>
+
+<section id="learn"><h2>What self-play taught it</h2>
+<p>It starts from random angles and knows only the rules. All players look one move ahead here except the two searches. Score is the share of points in noise-free games: 1 for a win, ½ for a game cut off after 150 moves.</p>
+<div class="key" id="key"></div><svg id="curve" height="330" role="img" aria-label="Score by training"></svg>
+<details><summary>Numbers</summary><div class="scroll"><table id="table"></table></div></details></section>
+
+<section class="deep"><h2>Rules in brief</h2>
+<p>Pieces you capture change sides: put one back on any empty square instead of moving. A pawn, silver, bishop or rook that enters, leaves or moves on the last rank may be promoted. You may not have two pawns of your own on a file, drop a pawn on the last rank, or give mate by dropping a pawn. If a position occurs four times the first player loses, unless one side kept giving check; then that side loses.</p>
+<div class="scroll"><table class="words"><tr><th>Piece</th><th>Moves</th><th>Promoted</th></tr>
+<tr><td>玉 K king</td><td>one step, any way</td><td></td></tr><tr><td>金 G gold</td><td>one step, not diagonally back</td><td></td></tr><tr><td>銀 S silver</td><td>one step diagonally or forward</td><td>moves like gold</td></tr>
+<tr><td>角 B bishop</td><td>any distance diagonally</td><td>馬 also one step straight</td></tr><tr><td>飛 R rook</td><td>any distance straight</td><td>龍 also one step diagonally</td></tr><tr><td>歩 P pawn</td><td>one step forward, and captures that way</td><td>と moves like gold</td></tr></table></div></section>
+<script src="engine.js"></script><script src="weights.js"></script>
+<script>{
+const $=i=>document.getElementById(i),S=Shogi,KANJI=' 歩銀金角飛玉と全馬龍',LAT=' PSGBRK',NAME=['','pawn','silver','gold','bishop','rook','king','promoted pawn','promoted silver','promoted bishop','promoted rook'];
+const ROUNDS=Object.keys(WEIGHTS).map(Number).sort((a,b)=>a-b),nets={},net=r=>nets[r]??=S.load(WEIGHTS[r]);
+const short=n=>n===0?'none':n<1e6?Math.round(n/1e3)+' k':(n/1e6).toFixed(1)+' M';
+const CHIP=[['0','perfect'],['1','Heron'],['10','Heron, 10 × errors'],['30','30 × errors'],['coin','coin flips']];
+let st={round:ROUNDS.at(-1),noise:'1',human:0,moves:[]},line=[S.start()],from=null,last=null,think=null,pick=0,piece=0,busy=false,auto=false,run=0;
+const now=()=>line.at(-1);
+const replay=ms=>{line=[S.start()];for(const t of ms){const p=now(),m=S.legal(p).find(m=>S.text(p,m)===t);if(!m)return false;line.push(S.push(p,m))}return true};
+const outcome=()=>{const p=now(),r=S.repetition(line);const v=r||(S.legal(p).length?0:-1);return v?{winner:v>0?p.side:1-p.side,rep:!!r}:null};
+const save=()=>{try{localStorage.setItem('qshogi1',JSON.stringify(st))}catch{}};
+
+function koma(c,x,y,s,extra=''){const k=c>10?c-10:c,theirs=(c>10)!==extra.flip,h=s*.5,w=s*.44;
+ return `<g transform="translate(${x} ${y})${theirs?' rotate(180)':''}"><path d="M0 ${-h} L${w*.8} ${-h*.62} L${w} ${h*.92} L${-w} ${h*.92} L${-w*.8} ${-h*.62}Z" fill="var(--edge)" transform="translate(0 ${s*.05})"/><path d="M0 ${-h} L${w*.8} ${-h*.62} L${w} ${h*.86} L${-w} ${h*.86} L${-w*.8} ${-h*.62}Z" fill="var(--koma)" stroke="var(--line)" stroke-width="1"/>
+ <text x="0" y="${s*.2}" font-size="${s*.56}" text-anchor="middle" fill="${k>6?'#c32a12':'#24110a'}">${KANJI[k]}</text><text class="sm" x="${w*.72}" y="${h*.76}" font-size="${s*.17}" text-anchor="middle" fill="#7a5426">${k>6?'+'+LAT[({7:1,8:2,9:4,10:5})[k]]:LAT[k]}</text></g>`}
+
+// the human sits at the bottom. Squares are named in the mover's frame; `turned` tells whether that frame is upside down for the viewer.
+function draw(){const p=now(),bottom=st.human,turned=p.side!==bottom,view=turned?p.b.slice().reverse().map(c=>!c?0:c>10?c-10:c+10):p.b,hands=turned?[p.h[1],p.h[0]]:p.h;
+ const U=87,X=32,Y=110,mine=p.side===st.human&&!busy&&!auto&&!outcome(),L=mine?S.legal(p):[];
+ const goals=new Set(L.filter(m=>m.from===from).map(m=>m.to)),movable=new Set(L.map(m=>m.from));
+ let o=`<rect x="6" y="${Y-24}" width="488" height="488" rx="6" fill="var(--line)"/><rect x="6" y="${Y-30}" width="488" height="488" rx="6" fill="var(--wood)"/>`;
+ for(let i=1;i<6;i++)o+=`<path d="M8 ${Y+i*78-20}q120 ${10-i*4} 240 0t244 0" stroke="#cf9c4b" fill="none" stroke-width="2" opacity=".55"/>`;
+ for(let r=4;r>=0;r--)for(let f=0;f<5;f++){const s=5*r+f,x=X+f*U,y=Y+(4-r)*U-4,c=view[s],g=goals.has(s),hot=last&&(s===last.to||s===last.from),name=S.square({side:bottom},s);
+  o+=`<g data-s="${s}" ${mine&&(g||movable.has(s))?'tabindex="0" role="button"':''} aria-label="${name}${c?' '+(c>10?'its ':'your ')+NAME[c>10?c-10:c]:' empty'}"><rect x="${x}" y="${y}" width="${U}" height="${U}" fill="${from===s?'var(--pick)':hot?'#f3cf86':'transparent'}" stroke="var(--line)" stroke-width="2"/>${c?koma(c,x+U/2,y+U/2,74,{flip:false}):''}${g?`<circle cx="${x+U/2}" cy="${y+U/2}" r="${c?42:13}" fill="${c?'none':'#c32a12'}" stroke="#c32a12" stroke-width="${c?5:0}"/>`:''}</g>`}
+ for(let f=0;f<5;f++)o+=`<text class="sm" x="${X+f*U+U/2}" y="${Y+5*U+13}" font-size="15" text-anchor="middle" fill="var(--line)">${'abcde'[bottom?4-f:f]}</text>`;
+ for(let r=0;r<5;r++)o+=`<text class="sm" x="${X+5*U+13}" y="${Y+(4-r)*U+U/2+2}" font-size="15" text-anchor="middle" fill="var(--line)">${bottom?5-r:r+1}</text>`;
+ [[1,40,'It holds'],[0,614,'You hold']].forEach(([w,y,t])=>{let x=130;o+=`<text class="sm" x="16" y="${y+6}" font-size="17" fill="var(--soft)">${t}</text>`;let any=0;hands[w].forEach((n,i)=>{if(!n)return;any=1;const q=25+i,on=w===0&&mine&&movable.has(q);
+  o+=`<g ${w===0?`data-s="${q}"`:''} ${on?'tabindex="0" role="button"':''} aria-label="${NAME[i+1]} in hand"><rect x="${x-36}" y="${y-36}" width="72" height="72" rx="6" fill="${w===0&&from===q?'var(--pick)':'transparent'}"/>${koma(w?i+11:i+1,x,y,62,{flip:false})}${n>1?`<text class="sm" x="${x+28}" y="${y-18}" font-size="16" text-anchor="middle" fill="var(--ink)">×${n}</text>`:''}</g>`;x+=76});if(!any)o+=`<text class="sm" x="98" y="${y+6}" font-size="17" fill="var(--soft)">nothing</text>`});
+ $('board').innerHTML=o;$('undo').disabled=busy||auto||!st.moves.length;$('watch').textContent=auto?'Stop':'Let it play itself'}
+
+function say(t){$('say').textContent=t}
+function status(){const e=outcome();if(e){const you=e.winner===st.human;say((auto||st.watched?(e.winner?'The second player':'The first player')+' wins':you?'You win':'It wins')+(e.rep?' by the repetition rule.':': no legal move is left.'));return}
+ if(!busy&&now().side===st.human)say((S.inCheck(now())?'You are in check. ':'')+(st.moves.length?`It played ${st.moves.at(-1)}. Your move.`:'Your move: choose a piece, then a square.'))}
+
+const pause=ms=>new Promise(r=>setTimeout(r,ms));
+async function quantum(){const my=++run;busy=true;draw();say('Measuring…');await pause(30);const p=now(),N=net(st.round),ms=S.legal(p),out=[];
+ for(let i=0;i<ms.length;i++){const q=S.push(p,ms[i]),rep=S.repetition([...line,q]),dead=!S.legal(q).length,x={m:ms[i],t:S.text(p,ms[i]),q};
+  if(rep||dead)Object.assign(x,{v:dead?1:-rep,e:0});else{const r=S.measure(N,q,{shots:256,noise:st.noise>0?NOISE[st.noise]:null,coin:st.noise==='coin'});Object.assign(x,{v:-r.value,e:r.error,r})}
+  out.push(x);if(i%6===5){await pause(0);if(my!==run)return}}
+ out.sort((a,b)=>b.v-a.v);think={list:out,p,side:p.side};pick=0;busy=false;play(out[0].m);panel()}
+
+function play(m){const p=now(),turned=p.side!==st.human,t=S.text(p,m),v=s=>s>24?null:turned?24-s:s;line.push(S.push(p,m));st.moves.push(t);last={from:v(m.from),to:v(m.to)};from=null;$('ask').hidden=true;save();draw();status();next()}
+async function next(){if(outcome()){auto=false;draw();return}if(auto){const my=run;await pause(350);if(my===run&&auto)quantum()}else if(now().side!==st.human)quantum()}
+function click(s){if(busy||auto||outcome())return;const p=now();if(p.side!==st.human)return;const L=S.legal(p),hit=L.filter(m=>m.from===from&&m.to===s);$('ask').hidden=true;
+ if(hit.length===1)return play(hit[0]);
+ if(hit.length===2){$('ask').hidden=false;$('ask').innerHTML='<span>Promote?</span><button id="yes">Promote</button><button id="no">Keep as it is</button>';$('yes').onclick=()=>play(hit.find(m=>m.promote));$('no').onclick=()=>play(hit.find(m=>!m.promote));$('yes').focus();return}
+ from=from===s||!L.some(m=>m.from===s)?null:s;draw()}
+$('board').addEventListener('click',e=>{const g=e.target.closest('[data-s]');if(g)click(+g.dataset.s)});
+$('board').addEventListener('keydown',e=>{const g=e.target.closest('[data-s]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const s=+g.dataset.s;click(s);$('board').querySelector(`[data-s="${s}"]`)?.focus()}});
+function fresh(h){run++;busy=auto=false;st.human=h;st.moves=[];st.watched=false;line=[S.start()];from=last=null;$('ask').hidden=true;save();draw();status();next()}
+$('new').onclick=()=>fresh(0);$('swap').onclick=()=>fresh(1);
+$('undo').onclick=()=>{run++;busy=false;do st.moves.pop();while(st.moves.length&&st.moves.length%2!==st.human);replay(st.moves);from=last=null;save();draw();status();next()};
+$('watch').onclick=()=>{if(auto){auto=false;run++;busy=false;st.human=now().side;draw();status()}else{if(outcome())fresh(0);auto=true;st.watched=true;run++;quantum()}};
+
+function seg(id,items,get,set){const d=()=>$(id).innerHTML=items.map(([v,t])=>`<button data-v="${v}" aria-pressed="${String(get())===String(v)}">${t}</button>`).join('');d();$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.v);d();$(id).querySelector(`[data-v="${b.dataset.v}"]`).focus()};return d}
+seg('round',ROUNDS.map(r=>[r,short(r)]),()=>st.round,v=>{st.round=+v;save()});seg('noise',CHIP,()=>st.noise,v=>{st.noise=v;save()});
+
+// -- what was measured
+function panel(){if(!think)return;$('moves').innerHTML=think.list.slice(0,6).map((x,i)=>`<button class="row" data-i="${i}" aria-pressed="${i===pick}"><span>${x.t}</span><span class="track"><i style="width:${(x.v+1)*50}%"></i>${x.e?`<b style="left:${Math.max(0,(x.v-x.e+1)*50)}%;width:${x.e*100}%"></b>`:''}</span><span>${x.v>=1?'mate':(x.v<0?'−':'+')+Math.abs(x.v).toFixed(2)+' ± '+x.e.toFixed(2)}</span></button>`).join('');
+ inside()}
+$('moves').onclick=e=>{const b=e.target.closest('button');if(b){pick=+b.dataset.i;piece=0;panel();$('moves').children[pick].focus()}};
+$('pieces').onclick=e=>{const b=e.target.closest('button');if(b){piece=+b.dataset.i;inside();$('pieces').children[piece].focus()}};
+function inside(){const x=think.list[pick]?.r?think.list[pick]:think.list.find(y=>y.r);if(!x)return;const r=x.r,q=x.q,N=net(st.round);piece=Math.min(piece,r.rows.length-1);
+ const label=f=>f.square!=null?(q.b[f.square]>10?'its ':'your ')+KANJI[(q.b[f.square]-1)%10+1]+' '+S.square(q,f.square):f.hand?(f.hand[0]?'its ':'your ')+KANJI[f.hand[1]+1]+' in hand':'constant';
+ const whose=t=>q.side===st.human?t:t.startsWith('its')?t.replace('its','your'):t.replace('your','its');
+ $('pieces').innerHTML=r.rows.map((f,i)=>`<button data-i="${i}" aria-pressed="${i===piece}">${whose(label(f))}</button>`).join('');
+ let o='';const a=r.fused[0],f=r.rows[piece],cx=k=>96+k*68,cy=q=>58+q*62,hand=(x,y,t,l)=>`${x+l*Math.sin(t)} ${y-l*Math.cos(t)}`;
+ ['RY','RZ','RY','RZ','RY','RZ','RY'].forEach((t,k)=>o+=`<text x="${cx(k)}" y="18" font-size="15" text-anchor="middle" fill="var(--soft)">${t}</text>`);
+ for(let q=0;q<6;q++){o+=`<path d="M40 ${cy(q)}H550" stroke="var(--rule)" stroke-width="2"/><text x="4" y="${cy(q)+5}" font-size="15" fill="var(--soft)">q${q}</text>`;
+  for(let k=0;k<7;k++){const j=k*6+q,t=a[j],u=N.w(0,f.row,j),X=cx(k),Y=cy(q),g=Math.abs(u)>.02;o+=`<circle cx="${X}" cy="${Y}" r="24" fill="var(--bg)" stroke="var(--rule)" stroke-width="2"/><path d="M${X} ${Y}L${hand(X,Y,t,21)}" stroke="var(--ink)" stroke-width="2.5" stroke-linecap="round"/>${g?`<path d="M${X} ${Y}L${hand(X,Y,u,21)}A21 21 0 0 ${u>0?0:1} ${X} ${Y-21}Z" fill="var(--red)" opacity=".85"/>`:''}`}}
+ for(let l=0;l<3;l++)for(let q=0;q<5;q++){const X=cx(2*l+1)+34+(q%2?4:-4);o+=`<path d="M${X} ${cy(q)}V${cy(q+1)}" stroke="var(--wood)" stroke-width="2"/><circle cx="${X}" cy="${cy(q)}" r="4" fill="var(--wood)"/><circle cx="${X}" cy="${cy(q+1)}" r="4" fill="var(--wood)"/>`}
+ $('dials').innerHTML=o;hist(x)}
+let shown=null;function hist(x){if(x)shown=x;if(!shown)return;const N=net(st.round),el=$('hist'),W=el.clientWidth||600,H=190,c=N.c[0],ord=[...c.keys()].sort((a,b)=>c[a]-c[b]),n=shown.r.counts[0],top=Math.max(...n),w=(W-8)/64;
+ $('ht').textContent=`What was measured after ${shown.t}: 256 shots of the first of ${N.members} circuits`;
+ el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.innerHTML=ord.map((b,i)=>{const h=n[b]/top*(H-44);return `<g data-t="${b.toString(2).padStart(6,'0')}: ${n[b]} shots\nscore ${c[b].toFixed(2)}"><rect x="${4+i*w}" y="0" width="${w}" height="${H-26}" fill="transparent"/><rect x="${5+i*w}" y="${H-28-h}" width="${Math.max(1,w-2)}" height="${h}" rx="${Math.min(4,w/3)}" fill="var(--bar)"/></g>`}).join('')+`<path d="M0 ${H-27}H${W}" stroke="var(--rule)"/><text x="4" y="${H-6}" font-size="14" fill="var(--soft)">score ${c[ord[0]].toFixed(1)}</text><text x="${W-4}" y="${H-6}" font-size="14" text-anchor="end" fill="var(--soft)">score ${c[ord[63]].toFixed(1)}</text><text x="${W-4}" y="14" font-size="14" text-anchor="end" fill="var(--soft)">most frequent: ${top} shots</text>`}
+
+// -- learning
+const RIV=[['random','random mover','var(--s1)'],['greedy','greedy for material','var(--s2)'],['search 2','search, 2 moves deep','var(--s3)'],['search 3','search, 3 moves deep','var(--s4)']];
+function curve(){const el=$('curve'),W=el.clientWidth||600,H=330,l=44,r=W<520?14:176,t=14,b=44,T=TRAINING,xs=T.map((d,i)=>l+i*(W-l-r)/(T.length-1)),y=v=>t+(1-v)*(H-t-b);let o='';
+ for(const v of[0,.25,.5,.75,1])o+=`<path d="M${l} ${y(v)}H${W-r}" stroke="var(--rule)"/><text x="${l-8}" y="${y(v)+5}" font-size="14" text-anchor="end" fill="var(--soft)">${v}</text>`;
+ T.forEach((d,i)=>o+=`<text x="${xs[i]}" y="${H-22}" font-size="14" text-anchor="middle" fill="var(--soft)">${short(d.positions)}</text>`);o+=`<text x="${(l+W-r)/2}" y="${H-3}" font-size="14" text-anchor="middle" fill="var(--soft)">self-play positions seen</text>`;
+ let used=[];for(const[k,n,c]of RIV){o+=`<polyline points="${T.map((d,i)=>xs[i]+','+y(d[k])).join(' ')}" fill="none" stroke="${c}" stroke-width="2.5"/>`+T.map((d,i)=>`<circle cx="${xs[i]}" cy="${y(d[k])}" r="4.5" fill="${c}" stroke="var(--bg)" stroke-width="2"/>`).join('');let Y=y(T.at(-1)[k])+5;while(used.some(u=>Math.abs(u-Y)<18))Y+=6;used.push(Y);if(r>100)o+=`<text x="${W-r+12}" y="${Y}" font-size="15" fill="var(--ink)">${n}</text>`}
+ T.forEach((d,i)=>o+=`<rect data-t="${short(d.positions)} positions\n${RIV.map(([k,n])=>n+': '+d[k].toFixed(2)).join('\n')}" x="${xs[i]-22}" y="0" width="44" height="${H-b}" fill="transparent"/>`);
+ el.setAttribute('viewBox',`0 0 ${W} ${H}`);el.innerHTML=o}
+$('key').innerHTML=RIV.map(([,n,c])=>`<span><svg width="18" height="10" style="display:inline-block;width:18px;margin-right:6px"><path d="M0 5H18" stroke="${c}" stroke-width="3"/></svg>against the ${n}</span>`).join('');
+$('table').innerHTML='<tr><th>Positions</th>'+RIV.map(r=>`<th>${r[1]}</th>`).join('')+'</tr>'+TRAINING.map(d=>`<tr><td>${d.positions.toLocaleString('en')}</td>${RIV.map(r=>`<td>${d[r[0]].toFixed(3)}</td>`).join('')}</tr>`).join('');
+const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.append(tip);
+document.addEventListener('pointermove',e=>{const g=e.target.closest?.('[data-t]');tip.hidden=!g;if(g){tip.textContent=g.dataset.t;tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-12)+'px'}});
+const ro=new ResizeObserver(()=>{curve();hist()});ro.observe($('curve'));
+
+function begin(d){let old=d&&d.moves?d:null;if(!old)try{old=JSON.parse(localStorage.getItem('qshogi1'))}catch{}
+ if(old&&Array.isArray(old.moves)&&ROUNDS.includes(old.round)&&replay(old.moves))st={...st,...old};else{st.moves=[];line=[S.start()]}
+ for(const[i,v]of[['round',st.round],['noise',st.noise]])for(const b of $(i).children)b.setAttribute('aria-pressed',b.dataset.v===String(v));
+ // show a measured opening position until it has moved itself
+ const p=S.start(),N=net(st.round);think={p,list:S.legal(p).map(m=>{const q=S.push(p,m),r=S.measure(N,q,{shots:256,noise:st.noise>0?NOISE[st.noise]:null,coin:st.noise==='coin'});return{m,t:S.text(p,m),q,v:-r.value,e:r.error,r}}).sort((a,b)=>b.v-a.v)};
+ $('mt').textContent='Measured value of its moves';draw();status();panel();curve();next()}
+window.claude?.hot?.snapshot(()=>st);window.claude?.hot?.ready?window.claude.hot.ready(begin):begin(window.claude?.hot?.data??{});
+}</script></body></html>

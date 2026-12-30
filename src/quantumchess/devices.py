@@ -289,15 +289,29 @@ def placements(isa: QuantumCircuit, target, limit: int, max_qubits: int = MAX_QU
             found.append(relabel({int(back[c]): pat for c, pat in m.items()}))
     # A copy is only useful if it is not much worse than the best one.
     scored = sorted(((log_fidelity(p), i) for i, p in enumerate(found)), reverse=True)
-    floor, taken, out = scored[0][0] * 2 - 0.05, set(), []
-    for score, i in scored:
-        qubits = set(found[i].values())
-        if score < floor or len(out) == limit or len(taken) + len(qubits) > max_qubits:
-            break
-        if not qubits & taken:
-            out.append(found[i])
-            taken |= qubits
-    return out
+    floor = scored[0][0] * 2 - 0.05
+    unique = {frozenset(found[i].values()): i for score, i in reversed(scored) if score >= floor}
+    good = [i for score, i in scored if score >= floor and unique[frozenset(found[i].values())] == i]
+    sets = {i: set(found[i].values()) for i in good}
+
+    def pack(order):
+        taken, out = set(), []
+        for i in order:
+            if len(out) < limit and len(taken) + len(sets[i]) <= max_qubits and not sets[i] & taken:
+                out.append(i)
+                taken |= sets[i]
+        return out
+
+    best = pack(good)                                         # best copies first
+    if len(best) < min(limit, max_qubits // len(used)) and len(good) <= 2000:
+        clash = {i: {j for j in good if j != i and sets[i] & sets[j]} for i in good}
+        left, order = set(good), []
+        while left:                                           # or as many as fit: least-conflicting copy first
+            i = min(left, key=lambda i: (len(clash[i] & left), good.index(i)))
+            order.append(i)
+            left -= clash[i] | {i}
+        best = max(best, pack(order), key=len)
+    return [found[i] for i in best]
 
 
 def tile_circuit(isa: QuantumCircuit, places) -> QuantumCircuit:
