@@ -22,18 +22,23 @@ On a real 156-qubit Heron processor the trained player picks the same move as an
 \end{abstract}
 
 \section*{Preface}
-This paper grew out of a personal interest in Japanese culture, and in sh\=ogi in particular, out of curiosity about agentic coding, and out of admiration for the recent breakthroughs in provable mathematics. We wanted to marry these domains and see how far we get when we let Claude Cowork loose on a playable quantum problem backed by real hardware.
+Three things that rarely meet come together in this paper. The first is a long-standing affection for Japanese culture, and for sh\=ogi in particular. The second is curiosity about agentic coding: what happens when you hand Claude Cowork a problem, a budget and access to a machine, and let it work? The third is the year in mathematics. In January an AI system resolved one of Erd\H{o}s's
+problems with a proof checked by computer~\cite{erdos}. In May came a counterexample to his unit distance conjecture~\cite{unitdistance}. And on 20 November Levent Alp\"oge released a proof of the Riemann hypothesis, developed with Claude and written in Lean~\cite{banks}; a day later the Lean FRO and the Mathlib Initiative certified both the statement and the proof~\cite{sciam}.
 
-No quantum advantage is claimed, and no original research either. All credit goes to the authors and papers cited here. Think of it as an engaging way to close off 2026, a year of tremendous progress in quantum technology across all modalities and approaches.
+That made us want to try something much smaller in the same spirit: a problem with exact rules, where claims can be checked, that runs on real quantum hardware, and that you can sit down and play against. This is the result.
 
-Thanks go to IBM Quantum for free access to their fleet, and to the IBM Qiskit Advocate community for work that keeps engaging us and for making us curious about what comes next. The author is not affiliated with IBM and provides this result as is.
+We claim no quantum advantage and no original research. The ideas belong to the authors we cite, and the credit is theirs. Our own theorems are short exercises next to the proofs above, and no proof assistant has checked them. Please read the paper as a playful way to close 2026, a year of remarkable progress in quantum technology across all modalities and approaches.
+
+Our thanks go to IBM Quantum for free access to its machines, and to the Qiskit Advocate community, whose work keeps us engaged and curious about what comes next. The author is not affiliated with IBM. Everything here is provided as is.
 
 \begin{center}\medskip
 \includegraphics[height=1.35em]{japanese_proverb}\\[.5em]
 \emph{Fu no nai sh\=ogi wa make sh\=ogi.}\\[.2em]
 ``A game of sh\=ogi without pawns is a lost game.''\\[.2em]
-{\small Sh\=ogi proverb. The pawn is the weakest piece, yet attack and defence both depend on it.}
+{\small --- Sh\=ogi proverb}
 \end{center}
+
+\noindent The pawn is the weakest piece on the board, and yet there is no attack and no defence without it. This paper, too, is built from small pieces: circuits of six qubits, and thousands of tiny rotations, one for each thing the player has learned. None of them amounts to much alone. Together they play sh\=ogi.
 
 \section{Introduction}
 In an earlier paper~\cite{chess} we let small quantum circuits choose chess moves. The board was the trouble. The rules of chess took 555 logical qubits, so on a real device a laptop had to apply them, and the
@@ -343,6 +348,10 @@ Simulated results repeat exactly for a given seed, whatever the number of thread
 
 \begin{thebibliography}{99}\small
 \bibitem{chess} quantumchess project, \emph{How to play chess by interference on a noisy quantum computer}, \texttt{paper/paper.pdf} in the same repository (2026).
+\bibitem{erdos} N.~Sothanaphan, \emph{Resolution of Erd\H{o}s Problem \#728: a writeup of Aristotle's Lean proof}, arXiv:2601.07421 (2026).
+\bibitem{unitdistance} N.~Alon, T.~F.~Bloom, W.~T.~Gowers, D.~Litt, W.~Sawin, A.~Shankar, J.~Tsimerman, V.~Wang, M.~Matchett Wood, \emph{Remarks on the disproof of the unit distance conjecture}, arXiv:2605.20695 (2026).
+\bibitem{banks} W.~D.~Banks, \emph{The Alp\"oge--Claude proof of the Riemann hypothesis}, arXiv:2612.09198 (2026).
+\bibitem{sciam} C.~Moskowitz, \emph{The AI Riemann hypothesis proof is true, independent mathematicians confirm}, Scientific American, 20 November 2026, updated 21 November.
 \bibitem{ishii} S.~Ishii, T.~Tanaka, \emph{Estimating the number of reachable positions in Minishogi}, arXiv:2409.00129 (2024).
 \bibitem{zhao} H.~Zhao, A.~Zlokapa, H.~Neven, R.~Babbush, J.~Preskill, J.~R.~McClean, H.-Y.~Huang, \emph{Exponential quantum advantage in processing massive classical data}, arXiv:2604.07639 (2026).
 \bibitem{markidis} S.~Markidis, \emph{Practical Considerations for Processing Massive Classical Data via Quantum Oracle Sketching}, arXiv:2609.13549 (2026).
