@@ -1,0 +1,167 @@
+{
+ "oracle_correct_and_clean": {
+  "claim": "Theorem 1: on every tested position all 4096 answers match the rules; work qubits return to 0.",
+  "holds": true,
+  "positions": 1508,
+  "check": 96,
+  "en_passant": 7,
+  "castling": 116,
+  "promotion": 88,
+  "answers_checked": 6176768,
+  "mismatches": 0,
+  "palindrome": true
+ },
+ "amplified_rule_search": {
+  "claim": "Corollary 1: Grover over all from/to pairs follows sin^2((2k+1)theta).",
+  "holds": true,
+  "oracle_calls": 11,
+  "p_legal": 0.9985802617470204,
+  "p_uniform": 0.0048828125,
+  "classical_expected_probes": 195.0952380952381,
+  "max_deviation": 5.551115123125783e-16
+ },
+ "policy_exact_and_no_illegal": {
+  "claim": "Theorem 2: accepted samples follow p_m / sum p for every k; illegal moves have probability 0.",
+  "holds": true,
+  "cases": 45,
+  "max_tv_distance": 4.8336334934618485e-14,
+  "max_illegal_probability": 1.461306753411109e-31
+ },
+ "no_coherence_no_amplification": {
+  "claim": "Proposition 3: with phases erased after each oracle call, P(good) stays at M/N for every k.",
+  "holds": true,
+  "max_deviation_from_M_over_N": 6.106226635438361e-16,
+  "iterations_tested": 20
+ },
+ "code_detects_single_faults": {
+  "claim": "Theorem 5: every single-qubit Pauli fault and every readout flip is harmless or detected; only two-qubit faults of the three encoding gates can slip through.",
+  "holds": true,
+  "single_faults_checked": 340,
+  "max_undetected": 0.0,
+  "harmful_two_qubit_faults_of_45": 8.0
+ },
+ "first_order_prediction": {
+  "claim": "Eq. (9): error per accepted sample predicted from calibration data alone, no fitted parameter: sum over single faults of the compiled circuit, compared with the noisy simulation.",
+  "holds": true,
+  "rows": [
+   {
+    "kernel": "duel",
+    "noise": 0.3,
+    "predicted": 0.004050481399854532,
+    "simulated": 0.004097916666666666,
+    "se": 9.220792808621786e-05
+   },
+   {
+    "kernel": "duel",
+    "noise": 1.0,
+    "predicted": 0.013501604666181754,
+    "simulated": 0.01334375,
+    "se": 0.00016561493590033652
+   },
+   {
+    "kernel": "duel422",
+    "noise": 0.3,
+    "predicted": 0.00042698564869664073,
+    "simulated": 0.0004614392791451709,
+    "se": 3.110302209006083e-05
+   },
+   {
+    "kernel": "duel422",
+    "noise": 1.0,
+    "predicted": 0.0014232854956554703,
+    "simulated": 0.001691848458222276,
+    "se": 5.9990602107017436e-05
+   }
+  ]
+ },
+ "illegal_bound": {
+  "claim": "Theorem 4: P(illegal | accepted) <= (1-F) / (F S + 1 - F) for stochastic noise.",
+  "holds": true,
+  "rows": [
+   {
+    "noise": 0.3,
+    "n": 3,
+    "k": 0,
+    "measured": 0.01706827309236948,
+    "bound": 0.06284105828795693
+   },
+   {
+    "noise": 0.3,
+    "n": 3,
+    "k": 1,
+    "measured": 0.01185281667209378,
+    "bound": 0.03427736014915099
+   },
+   {
+    "noise": 0.3,
+    "n": 4,
+    "k": 0,
+    "measured": 0.05218617771509168,
+    "bound": 0.17677050320612694
+   },
+   {
+    "noise": 1,
+    "n": 3,
+    "k": 0,
+    "measured": 0.055526859504132234,
+    "bound": 0.1652830351039447
+   },
+   {
+    "noise": 1,
+    "n": 3,
+    "k": 1,
+    "measured": 0.03794164882226981,
+    "bound": 0.10700520233129465
+   },
+   {
+    "noise": 1,
+    "n": 4,
+    "k": 0,
+    "measured": 0.1726872246696035,
+    "bound": 0.45288986827848143
+   },
+   {
+    "noise": 3,
+    "n": 3,
+    "k": 0,
+    "measured": 0.15052508751458576,
+    "bound": 0.42577909316014384
+   },
+   {
+    "noise": 3,
+    "n": 3,
+    "k": 1,
+    "measured": 0.1177690896034469,
+    "bound": 0.2994605523466987
+   },
+   {
+    "noise": 3,
+    "n": 4,
+    "k": 0,
+    "measured": 0.3312004875076173,
+    "bound": 0.7476976177754173
+   },
+   {
+    "noise": 10,
+    "n": 3,
+    "k": 0,
+    "measured": 0.3281183932346723,
+    "bound": 0.7331111696225003
+   },
+   {
+    "noise": 10,
+    "n": 3,
+    "k": 1,
+    "measured": 0.31122796766968547,
+    "bound": 0.6617576046242938
+   },
+   {
+    "noise": 10,
+    "n": 4,
+    "k": 0,
+    "measured": 0.43742690058479533,
+    "bound": 0.9226876020114458
+   }
+  ]
+ }
+}

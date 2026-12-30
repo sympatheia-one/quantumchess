@@ -1,0 +1,41 @@
+{
+ "positions": 5000,
+ "train": 4250,
+ "test": 750,
+ "layers": 3,
+ "seed": 0,
+ "metric": [
+  "win-probability loss",
+  "capped centipawn loss",
+  "top-move agreement with Stockfish depth 8"
+ ],
+ "random": [
+  0.14336550671174159,
+  299.45866666666666,
+  0.048
+ ],
+ "qnn": [
+  0.02799626867898095,
+  76.32933333333334,
+  0.37733333333333335
+ ],
+ "qnn_params": 75,
+ "qnn_no_entanglement": [
+  0.028393252093703202,
+  77.012,
+  0.37466666666666665
+ ],
+ "qnn_no_entanglement_params": 60,
+ "linear": [
+  0.028111591086568525,
+  77.32933333333334,
+  0.38
+ ],
+ "linear_params": 6,
+ "mlp": [
+  0.028647986636859524,
+  73.23733333333334,
+  0.38
+ ],
+ "mlp_params": 80
+}

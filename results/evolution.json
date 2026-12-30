@@ -1,0 +1,202 @@
+{
+ "plies": [
+  {
+   "before": "r1bq1rk1/ppp2ppp/2np1n2/2b1p1B1/2B1P3/2NP1N2/PPP2PPP/R2Q1RK1 w - - 2 7",
+   "san": "Bb5",
+   "uci": "c4b5",
+   "illegal": [],
+   "circuit": {
+    "kind": "amplitude",
+    "n": 3,
+    "k": 0,
+    "slots": [
+     [
+      "c4b5",
+      true,
+      1.0
+     ],
+     [
+      "g5e3",
+      true,
+      0.5047
+     ]
+    ],
+    "angles": [
+     0.5902,
+     0.1952,
+     0.1952,
+     0.5902,
+     0.5902,
+     0.1952,
+     0.1952,
+     0.5902
+    ]
+   },
+   "candidates": [
+    {
+     "move": "c4b5",
+     "p": 0.5532,
+     "legal": true
+    },
+    {
+     "move": "g5e3",
+     "p": 0.4468,
+     "legal": true
+    }
+   ],
+   "legal_moves": 41
+  },
+  {
+   "before": "r1bq1rk1/ppp2ppp/2np1n2/1Bb1p1B1/4P3/2NP1N2/PPP2PPP/R2Q1RK1 b - - 3 7",
+   "san": "Bb6",
+   "uci": "c5b6",
+   "illegal": [],
+   "circuit": {
+    "kind": "amplitude",
+    "n": 3,
+    "k": 0,
+    "slots": [
+     [
+      "c5b6",
+      true,
+      0.5728
+     ],
+     [
+      "g8h8",
+      true,
+      1.0
+     ]
+    ],
+    "angles": [
+     0.6073,
+     -0.1781,
+     -0.1781,
+     0.6073,
+     0.6073,
+     -0.1781,
+     -0.1781,
+     0.6073
+    ]
+   },
+   "candidates": [
+    {
+     "move": "g8h8",
+     "p": 0.7021,
+     "legal": true
+    },
+    {
+     "move": "c5b6",
+     "p": 0.2979,
+     "legal": true
+    }
+   ],
+   "legal_moves": 35
+  },
+  {
+   "before": "r1bq1rk1/ppp2ppp/1bnp1n2/1B2p1B1/4P3/2NP1N2/PPP2PPP/R2Q1RK1 w - - 4 8",
+   "san": "Bxf6",
+   "uci": "g5f6",
+   "illegal": [],
+   "circuit": {
+    "kind": "amplitude",
+    "n": 3,
+    "k": 1,
+    "slots": [
+     [
+      "b5c6",
+      true,
+      0.2081
+     ],
+     [
+      "g5f6",
+      true,
+      1.0
+     ]
+    ],
+    "angles": [
+     0.5111,
+     -0.2743,
+     -0.2743,
+     0.5111,
+     0.5111,
+     -0.2743,
+     -0.2743,
+     0.5111
+    ]
+   },
+   "candidates": [
+    {
+     "move": "g5f6",
+     "p": 0.8458,
+     "legal": true
+    },
+    {
+     "move": "b5c6",
+     "p": 0.1542,
+     "legal": true
+    }
+   ],
+   "legal_moves": 38
+  },
+  {
+   "before": "r1bq1rk1/ppp2ppp/1bnp1B2/1B2p3/4P3/2NP1N2/PPP2PPP/R2Q1RK1 b - - 0 8",
+   "san": "gxf6",
+   "uci": "g7f6",
+   "illegal": [],
+   "circuit": {
+    "kind": "amplitude",
+    "n": 3,
+    "k": 1,
+    "slots": [
+     [
+      "g7f6",
+      true,
+      1.0
+     ],
+     [
+      "d8d7",
+      true,
+      0.0001
+     ]
+    ],
+    "angles": [
+     0.3947,
+     0.3907,
+     0.3907,
+     0.3947,
+     0.3947,
+     0.3907,
+     0.3907,
+     0.3947
+    ]
+   },
+   "candidates": [
+    {
+     "move": "g7f6",
+     "p": 0.989,
+     "legal": true
+    },
+    {
+     "move": "d8d7",
+     "p": 0.011,
+     "legal": true
+    }
+   ],
+   "legal_moves": 30
+  }
+ ],
+ "compiled_templates": {
+  "('value_net',)": {
+   "cz": 30,
+   "qubits": 6
+  },
+  "('amplitude', 3, 1, 1)": {
+   "cz": 41,
+   "qubits": 4
+  },
+  "('amplitude', 3, 0, 1)": {
+   "cz": 8,
+   "qubits": 4
+  }
+ }
+}

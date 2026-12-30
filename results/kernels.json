@@ -1,0 +1,541 @@
+{
+ "section": "kernels",
+ "description": "Bare against [[4,2,2]]-encoded duel: error per accepted sample.",
+ "provenance": {
+  "python": "3.13.18",
+  "calibration_medians": {
+   "FakeTorino": {
+    "revision": "Heron r1",
+    "cz": 0.00408020905993689,
+    "sx": 0.000271147748591249,
+    "readout": 0.02294921875,
+    "t1": 0.0001849874260203931,
+    "t2": 0.000140938949034492,
+    "durations": {
+     "cz": 6.8e-08,
+     "sx": 3.2e-08,
+     "x": 3.2e-08
+    }
+   },
+   "FakeMarrakesh": {
+    "revision": "Heron r2",
+    "cz": 0.0032342573675404607,
+    "sx": 0.00023048834902833964,
+    "readout": 0.009521484375,
+    "t1": 0.00019735837603822843,
+    "t2": 0.00011842625980898686,
+    "durations": {
+     "cz": 6.8e-08,
+     "sx": 3.6e-08,
+     "x": 3.6e-08
+    }
+   },
+   "FakePittsburgh": {
+    "revision": "Heron r3",
+    "cz": 0.0015392930808371397,
+    "sx": 0.00019854505421535522,
+    "readout": 0.0045166015625,
+    "t1": 0.0002989671704297902,
+    "t2": 0.000317097528533868,
+    "durations": {
+     "cz": 8.8e-08,
+     "sx": 3.2e-08,
+     "x": 3.2e-08
+    }
+   }
+  },
+  "qiskit": "2.6.3",
+  "qiskit-aer": "0.18.4",
+  "qiskit-ibm-runtime": "0.53.0",
+  "numpy": "2.6.0",
+  "chess": "2.1.0"
+ },
+ "data": [
+  {
+   "kernel": "duel",
+   "noise": 0.3,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.00416875,
+   "error_se": 0.00016107784460156016,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 0.3,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.00421875,
+   "error_se": 0.00016203688138116698,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 0.3,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.00390625,
+   "error_se": 0.00015594452561202454,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 1,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.01373125,
+   "error_se": 0.0002909327969376852,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 1,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.01336875,
+   "error_se": 0.00028711960185867554,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 1,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.01293125,
+   "error_se": 0.0002824450474587657,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 3,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.0398625,
+   "error_se": 0.000489090233838233,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 3,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.03965625,
+   "error_se": 0.0004878757003321741,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 3,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.0394375,
+   "error_se": 0.00048658364898641784,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 10,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.1263625,
+   "error_se": 0.0008306436457416246,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 10,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.12614375,
+   "error_se": 0.0008300282537959834,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 10,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.1261875,
+   "error_se": 0.0008301513975013459,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 30,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.3358125,
+   "error_se": 0.0011806842953446266,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 30,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.33501875,
+   "error_se": 0.0011799925506873908,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 30,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.3356875,
+   "error_se": 0.0011805756073409435,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 100,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.7236625,
+   "error_se": 0.0011179643500961636,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 100,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.72155625,
+   "error_se": 0.001120582516166083,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel",
+   "noise": 100,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.72173125,
+   "error_se": 0.001120366158822188,
+   "acceptance": 1.0
+  },
+  {
+   "kernel": "duel422",
+   "noise": 0.3,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.00044056190524142795,
+   "error_se": 5.26456186724623e-05,
+   "acceptance": 0.99305
+  },
+  {
+   "kernel": "duel422",
+   "noise": 0.3,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.0005033852659132667,
+   "error_se": 5.6266016581981136e-05,
+   "acceptance": 0.993275
+  },
+  {
+   "kernel": "duel422",
+   "noise": 0.3,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.0004403706662808181,
+   "error_se": 5.262277131435801e-05,
+   "acceptance": 0.99348125
+  },
+  {
+   "kernel": "duel422",
+   "noise": 1,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.0016312483207737874,
+   "error_se": 0.00010206938008358083,
+   "acceptance": 0.9770125
+  },
+  {
+   "kernel": "duel422",
+   "noise": 1,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.0017645479304921555,
+   "error_se": 0.00010611955335354488,
+   "acceptance": 0.9775875
+  },
+  {
+   "kernel": "duel422",
+   "noise": 1,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.0016797491234008851,
+   "error_se": 0.00010349073927584062,
+   "acceptance": 0.97856875
+  },
+  {
+   "kernel": "duel422",
+   "noise": 3,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.005854871373288152,
+   "error_se": 0.00019723782270069328,
+   "acceptance": 0.93511875
+  },
+  {
+   "kernel": "duel422",
+   "noise": 3,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.005992944760683076,
+   "error_se": 0.00019949811044226573,
+   "acceptance": 0.935475
+  },
+  {
+   "kernel": "duel422",
+   "noise": 3,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.005719440082851702,
+   "error_se": 0.00019492659943358558,
+   "acceptance": 0.93540625
+  },
+  {
+   "kernel": "duel422",
+   "noise": 10,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.03414220130396204,
+   "error_se": 0.0005044190461148557,
+   "acceptance": 0.81003125
+  },
+  {
+   "kernel": "duel422",
+   "noise": 10,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.03430359023235437,
+   "error_se": 0.0005045990643555381,
+   "acceptance": 0.81314375
+  },
+  {
+   "kernel": "duel422",
+   "noise": 10,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.03432467832652747,
+   "error_se": 0.0005053568865106357,
+   "acceptance": 0.8111875
+  },
+  {
+   "kernel": "duel422",
+   "noise": 30,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.21184482047049114,
+   "error_se": 0.0013125265263137756,
+   "acceptance": 0.60575
+  },
+  {
+   "kernel": "duel422",
+   "noise": 30,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.21129524416179507,
+   "error_se": 0.0013084949055707244,
+   "acceptance": 0.60833125
+  },
+  {
+   "kernel": "duel422",
+   "noise": 30,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.2134939113592813,
+   "error_se": 0.0013152557977701726,
+   "acceptance": 0.6066625
+  },
+  {
+   "kernel": "duel422",
+   "noise": 100,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.7419447425562183,
+   "error_se": 0.001545730319831473,
+   "acceptance": 0.5008375
+  },
+  {
+   "kernel": "duel422",
+   "noise": 100,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.7411904612881016,
+   "error_se": 0.0015496100714841214,
+   "acceptance": 0.49928125
+  },
+  {
+   "kernel": "duel422",
+   "noise": 100,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.7430443535781721,
+   "error_se": 0.0015451483715770789,
+   "acceptance": 0.49981875
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 0.3,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.00036701427558975396,
+   "error_se": 4.818249107070426e-05,
+   "acceptance": 0.9877
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 0.3,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.0002025508750830775,
+   "error_se": 3.580264784688323e-05,
+   "acceptance": 0.98740625
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 0.3,
+   "seed": 2,
+   "shots": 20000,
+   "error": 3.163816068389048e-05,
+   "error_se": 1.4148791768263247e-05,
+   "acceptance": 0.98773125
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 1,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.0013484463552863005,
+   "error_se": 9.366028868030066e-05,
+   "acceptance": 0.9594375
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 1,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.0008213605903366275,
+   "error_se": 7.314256041863598e-05,
+   "acceptance": 0.958775
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 1,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.0002409701327289542,
+   "error_se": 3.961047245838437e-05,
+   "acceptance": 0.9596625
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 3,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.005636930737186061,
+   "error_se": 0.00019910677175895226,
+   "acceptance": 0.88368125
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 3,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.004414604984824795,
+   "error_se": 0.00017633511808891038,
+   "acceptance": 0.88343125
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 3,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.0024803374954951137,
+   "error_se": 0.0001322263326752587,
+   "acceptance": 0.88445625
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 10,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.037158884032122426,
+   "error_se": 0.0005750067459965308,
+   "acceptance": 0.67631875
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 10,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.03229290719251115,
+   "error_se": 0.0005371173781774901,
+   "acceptance": 0.67700625
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 10,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.027572683250170316,
+   "error_se": 0.000496831580574403,
+   "acceptance": 0.6788875
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 30,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.25908950542038456,
+   "error_se": 0.0017663424822628533,
+   "acceptance": 0.38454375
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 30,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.24992661208780456,
+   "error_se": 0.0017484939709212144,
+   "acceptance": 0.3832375
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 30,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.2407852887518365,
+   "error_se": 0.001717968463728709,
+   "acceptance": 0.38711875
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 100,
+   "seed": 0,
+   "shots": 20000,
+   "error": 0.74655,
+   "error_se": 0.0021749315937518586,
+   "acceptance": 0.25
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 100,
+   "seed": 1,
+   "shots": 20000,
+   "error": 0.7477557903089818,
+   "error_se": 0.002162708177246958,
+   "acceptance": 0.2520375
+  },
+  {
+   "kernel": "duel422v",
+   "noise": 100,
+   "seed": 2,
+   "shots": 20000,
+   "error": 0.7464575526714148,
+   "error_se": 0.0021671628118307192,
+   "acceptance": 0.25185625
+  }
+ ]
+}

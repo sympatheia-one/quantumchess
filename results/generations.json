@@ -1,0 +1,139 @@
+{
+ "section": "generations",
+ "description": "Same brain on calibration snapshots of the three Heron generations.",
+ "provenance": {
+  "python": "3.13.18",
+  "calibration_medians": {
+   "FakeTorino": {
+    "revision": "Heron r1",
+    "cz": 0.00408020905993689,
+    "sx": 0.000271147748591249,
+    "readout": 0.02294921875,
+    "t1": 0.0001849874260203931,
+    "t2": 0.000140938949034492,
+    "durations": {
+     "cz": 6.8e-08,
+     "sx": 3.2e-08,
+     "x": 3.2e-08
+    }
+   },
+   "FakeMarrakesh": {
+    "revision": "Heron r2",
+    "cz": 0.0032342573675404607,
+    "sx": 0.00023048834902833964,
+    "readout": 0.009521484375,
+    "t1": 0.00019735837603822843,
+    "t2": 0.00011842625980898686,
+    "durations": {
+     "cz": 6.8e-08,
+     "sx": 3.6e-08,
+     "x": 3.6e-08
+    }
+   },
+   "FakePittsburgh": {
+    "revision": "Heron r3",
+    "cz": 0.0015392930808371397,
+    "sx": 0.00019854505421535522,
+    "readout": 0.0045166015625,
+    "t1": 0.0002989671704297902,
+    "t2": 0.000317097528533868,
+    "durations": {
+     "cz": 8.8e-08,
+     "sx": 3.2e-08,
+     "x": 3.2e-08
+    }
+   }
+  },
+  "qiskit": "2.6.3",
+  "qiskit-aer": "0.18.4",
+  "qiskit-ibm-runtime": "0.53.0",
+  "numpy": "2.6.0",
+  "chess": "2.1.0"
+ },
+ "data": [
+  {
+   "kernel": "amplitude",
+   "snapshot": "FakeTorino",
+   "n": 192,
+   "no_signal": 0.0,
+   "illegal": 0.0,
+   "illegal_se": 0.0,
+   "cp_loss": 132.4062,
+   "cp_loss_se": 11.3634,
+   "win_loss": 0.1019,
+   "win_loss_se": 0.0083,
+   "blunder": 0.2396,
+   "blunder_se": 0.0308
+  },
+  {
+   "kernel": "amplitude",
+   "snapshot": "FakeMarrakesh",
+   "n": 192,
+   "no_signal": 0.0,
+   "illegal": 0.0052,
+   "illegal_se": 0.0052,
+   "cp_loss": 126.6178,
+   "cp_loss_se": 11.4704,
+   "win_loss": 0.0989,
+   "win_loss_se": 0.0084,
+   "blunder": 0.2094,
+   "blunder_se": 0.0294
+  },
+  {
+   "kernel": "amplitude",
+   "snapshot": "FakePittsburgh",
+   "n": 192,
+   "no_signal": 0.0,
+   "illegal": 0.0,
+   "illegal_se": 0.0,
+   "cp_loss": 120.7083,
+   "cp_loss_se": 11.7294,
+   "win_loss": 0.0944,
+   "win_loss_se": 0.0085,
+   "blunder": 0.1927,
+   "blunder_se": 0.0285
+  },
+  {
+   "kernel": "duel422",
+   "snapshot": "FakeTorino",
+   "n": 192,
+   "no_signal": 0.0,
+   "illegal": 0.0,
+   "illegal_se": 0.0,
+   "cp_loss": 115.4635,
+   "cp_loss_se": 11.6872,
+   "win_loss": 0.0887,
+   "win_loss_se": 0.0084,
+   "blunder": 0.2188,
+   "blunder_se": 0.0298
+  },
+  {
+   "kernel": "duel422",
+   "snapshot": "FakeMarrakesh",
+   "n": 192,
+   "no_signal": 0.0,
+   "illegal": 0.0,
+   "illegal_se": 0.0,
+   "cp_loss": 100.0677,
+   "cp_loss_se": 9.9502,
+   "win_loss": 0.0781,
+   "win_loss_se": 0.0074,
+   "blunder": 0.1771,
+   "blunder_se": 0.0275
+  },
+  {
+   "kernel": "duel422",
+   "snapshot": "FakePittsburgh",
+   "n": 192,
+   "no_signal": 0.0,
+   "illegal": 0.0,
+   "illegal_se": 0.0,
+   "cp_loss": 109.3177,
+   "cp_loss_se": 11.4286,
+   "win_loss": 0.0843,
+   "win_loss_se": 0.0083,
+   "blunder": 0.2083,
+   "blunder_se": 0.0293
+  }
+ ]
+}
