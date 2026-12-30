@@ -173,7 +173,15 @@ compare with it rather than with chance.
 
 \paragraph{Foresight.} The professional Harada Yasuo taught sh\=ogi as three-move reading (\raisebox{-.15em}{\includegraphics[height=1em]{japanese_reading}}): I play this, they answer that, then I play here. Our player reads one move. Has training taught it the other two? From lively games we collected \mateN{} positions with a forced mate in three plies and none in one. The right first move is one of many: picking at random finds it \mateChance{} of the time. The untrained circuit finds \mateStart, the trained one \mateEnd. Both look one move ahead. \mateSearch{}
 
-\paragraph{An outside opponent.} \fairySentence{}
+\paragraph{An outside opponent.} So far we wrote both players, and one may worry that ours has only learned to beat its relatives. Fairy-Stockfish~\cite{fairy} is an established engine for chess variants. It plays minishogi at adjustable strength, and it had no part in our training. We gave it 1000 search nodes per move and let
+the snapshots play it at six levels (Table~\ref{tab:engine}). At the weakest level the circuit goes from \engineLowBefore{} before training to \engineLowAfter{} after it, and at level 0 from \engineZeroBefore{} to \engineZeroAfter. \fairySentence{}
+
+\begin{table}[h]\centering\small
+\begin{tabular}{lrrrrrr}\toprule
+& \multicolumn{6}{c}{Skill level of Fairy-Stockfish}\\
+Score in \% & $-20$ & $-10$ & 0 & 5 & 10 & 20\\\midrule
+\rows{shogi_engine}\bottomrule
+\end{tabular}\caption{An independent opponent. \engineGames{} games per entry, 95\% intervals at most $\pm\engineCi$ points. Level $-20$ blunders often, level 20 plays the best move it finds. All circuits look one ply ahead unless stated, and are simulated.}\label{tab:engine}\end{table}
 
 \section{What the parts contribute}\label{sec:arms}
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_arms}
@@ -251,8 +259,9 @@ Value given away per move & \hwRealRegret & \hwSimRegret & \hwCoinRegret & 0\\
 Against two-ply search, \hwGames{} games & \hwRealScore{} $\pm$ \hwRealScoreCi & \hwSimScore{} $\pm$ \hwSimScoreCi & \hwCoinScore{} $\pm$ \hwCoinScoreCi & \noiseExactBig\\\addlinespace
 Trained on it, against random mover & \hwAfterRandom & \hwSimRandom & \hwCoinRandom &\\
 \quad against greedy player & \hwAfterGreedy & \hwSimGreedy & \hwCoinGreedy &\\
+\quad against Fairy-Stockfish, level $-20$ & \engineChipAfter & \engineSim & \engineCoin &\\
 \quad against its untrained self & \hwDuel & \hwSimDuel & \hwCoinDuel &\\\bottomrule
-\end{tabular}\caption{The chip next to its simulation and to coin flips. Before training the circuit scores \hwBeforeRandom{} against the random mover and \hwBeforeGreedy{} against the greedy player. Simulated training was repeated with \hwSimSeeds{} seeds and the coin control with \hwCoinSeeds; ranges are given. On the chip it was done once.}\label{tab:hw}\end{table}
+\end{tabular}\caption{The chip next to its simulation and to coin flips. Before training the circuit scores \hwBeforeRandom{} against the random mover \hwBeforeGreedy{} against the greedy player, and \engineChipBefore{} against the engine. Simulated training was repeated with \hwSimSeeds{} seeds and the coin control with \hwCoinSeeds; ranges are given. On the chip it was done once.}\label{tab:hw}\end{table}
 
 \section{Playing a human}
 Your opponent evaluates every legal move, on average about 35, with four circuits and 256 shots each. That is one job of about \moveSeconds{} metered seconds, so a game of 30 moves uses \gameMinutes{} minutes of the allowance, plus whatever time the queue takes.

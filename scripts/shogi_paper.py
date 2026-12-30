@@ -315,6 +315,27 @@ def hardware_figure():
         f"{n} & {100 * c['cz']:.2f}\\% & {100 * c['sx']:.3f}\\% & {100 * c['readout']:.2f}\\% & {1e6 * c['t1']:.0f} \\textmu s & {1e6 * c['t2']:.0f} \\textmu s\\\\\n" for n, c in cal))
 
 
+def engine_table():
+    """Scores against Fairy-Stockfish, an engine we had no part in."""
+    d = load("fairy")
+    skills = sorted({r["skill"] for r in d})
+    at = {(r["player"], r["skill"]): r for r in d}
+    names = [("random mover", "Random mover"), ("search 2", "Two-ply material search"), ("untrained", "Untrained circuit"), ("early", "Early snapshot"),
+             ("half-way", "Middle snapshot"), ("trained", "Trained circuit"), ("trained, Heron noise", "\\quad with Heron noise, 256 shots"),
+             ("trained, two plies", "\\quad looking two plies ahead")]
+    (ROOT / "paper/shogi_engine.tex").write_text("".join(
+        label + "".join(f" & {100 * at[n, k]['score']:.0f}" for k in skills) + "\\\\\n" for n, label in names))
+    macro("engineGames", d[0]["games"]), macro("engineCi", f"{100 * max(r['ci'] for r in d):.0f}")
+    macro("engineLowBefore", pct(at["untrained", -20]["score"])), macro("engineLowAfter", pct(at["trained", -20]["score"]))
+    macro("engineZeroBefore", pct(at["untrained", 0]["score"])), macro("engineZeroAfter", pct(at["trained", 0]["score"]))
+    macro("engineTopAfter", pct(at["trained", 20]["score"]))
+    chip = {r["player"]: r for r in load("fairy_chip") if r["skill"] == -20}
+    macro("engineChipBefore", pct(chip["before"]["score"])), macro("engineChipAfter", pct(chip["ibm_kingston"]["score"]))
+    for tag, start in (("Sim", "sim1ibm_kingston"), ("Coin", "coin")):
+        v = [r["score"] for n, r in chip.items() if n.startswith(start)]
+        macro(f"engine{tag}", f"{100 * min(v):.0f} to {pct(max(v))}")
+
+
 def rest():
     m = load("magic")
     for name, key in (("Exact", "exact"), ("Half", "pi/2"), ("Quarter", "pi/4"), ("Eighth", "pi/8")):
@@ -332,7 +353,7 @@ def rest():
 
 
 if __name__ == "__main__":
-    circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), rest()
+    circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), engine_table(), rest()
     for name, text in json.loads((ROOT / "paper/minishogi_sentences.json").read_text()).items():
         macro(name, text)
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))

@@ -227,12 +227,20 @@ class Fairy:
 
 
 def fairy(a):
-    """Against Fairy-Stockfish at its weakest settings (20 ms a move), noise-free and two plies deep as well."""
-    net, out = primed(), []
-    for skill in (-20, -10, 0):
-        for who in (100, 200):
-            engine, rng, points = Fairy(skill), random.Random(skill), []
-            me = circuit_player(net, who=who)[1]
+    """An opponent we did not write: Fairy-Stockfish at beginner levels, 1000 nodes a move. The same players before, during and
+    after training, with chip noise, and looking two plies ahead. The engine draws its mistakes from the clock, so scores vary."""
+    marks, out = list(checkpoints().items()), []
+    exact = lambda i, who=100: (marks[i][0], who, circuit_player(Net.load(marks[i][1]), who=who)[1])
+    players = {"random mover": (0, *rival("random")), "search 2": (0, *rival("search 2")), "untrained": exact(0), "early": exact(1), "half-way": exact(len(marks) // 2), "trained": exact(-1),
+               "trained, Heron noise": (marks[-1][0], *circuit_player(Net.load(marks[-1][1]), 1, 256)), "trained, two plies": exact(-1, 200)}
+    if a.tag:                                       # the circuits that learned on a chip, on its simulation and on coin flips
+        one = Net.load(marks[0][1]).member(0)
+        players = {"before": (0, *circuit_player(one))}
+        for f in sorted((ROOT / "results").glob("shogi_hw_learned_*.npz")):
+            players[f.stem[17:]] = (3840, *circuit_player(Net.load(f)))
+    for skill in a.skills:
+        for name, (seen, who, me) in players.items():
+            engine, rng, points = Fairy(skill, nodes=1000), random.Random(skill), []
             for g in range(a.games // 4 * 2):
                 if g % 2 == 0:
                     start = Game()
@@ -258,7 +266,7 @@ def fairy(a):
                 points.append(0.5 + 0.5 * (r if g % 2 == 0 else -r))
             engine.say("quit")
             pairs = np.array(points).reshape(-1, 2).mean(1)
-            out.append(dict(skill=skill, plies=who // 100, games=len(points), score=float(np.mean(points)),
+            out.append(dict(skill=skill, player=name, positions=seen, plies=who // 100, games=len(points), score=float(np.mean(points)),
                             ci=float(1.96 * pairs.std(ddof=1) / math.sqrt(len(pairs)))))
             print(out[-1], flush=True)
     return out
@@ -421,6 +429,7 @@ if __name__ == "__main__":
     ap.add_argument("--updates", type=int, default=10 ** 9)
     ap.add_argument("--batch", type=int, default=32)
     ap.add_argument("--shots", type=int, default=64)
+    ap.add_argument("--skills", type=int, nargs="+", default=[-20, -10, 0, 5, 10, 20], help="levels of Fairy-Stockfish")
     ap.add_argument("--lr", type=float, default=1e-3)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--tag", default="")
