@@ -184,6 +184,9 @@ def play_quality():
 def games():
     def score(rows):
         s = np.array([r["score"] for r in rows])
+        if s.min() == s.max():                      # the bootstrap collapses here: exact binomial bound instead
+            slack = 1 - 0.025 ** (1 / len(s))
+            return s.mean(), max(0, s.mean() - slack), min(1, s.mean() + slack), len(s)
         boot = np.random.default_rng(0).choice(s, (10000, len(s))).mean(1)
         return s.mean(), *np.quantile(boot, [0.025, 0.975]), len(s)
     g, lines = load("games"), []

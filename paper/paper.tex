@@ -241,16 +241,17 @@ Most of the duels' robustness comes from being shallow, two or three CZ against 
 difference (\codeWinThirty{} against \bareWinThirty) is within errors, and at $\times100$ the code no longer helps. The duel also gets a stronger classical hint, since its oracle marks the best of four, where the amplitude player gets weights.
 \begin{table}[t]\centering\small
 \begin{tabular}{lccccc}\toprule Player & Noise & Games & Score & 95\% interval & Illegal attempts per move\\\midrule\rows{table_games.tex}\bottomrule\end{tabular}
-\caption{Games against an ideal copy of the same player; 50\% means noise costs nothing. After three different rejected moves the arbiter plays a random legal move. Games undecided at the move limit are adjudicated on material.}\label{tab:games}
+\caption{Games against an ideal copy of the same player; 50\% means noise costs nothing. After three different rejected moves the arbiter plays a random legal move. Games undecided at the move limit are adjudicated on material. Intervals here and in Table~\ref{tab:opp} are bootstrap, or exact binomial where all games ended alike.}\label{tab:games}
 \vspace{8pt}
 \begin{tabular}{lccccc}\toprule Player & Opponent & Games & W/D/L & Score & 95\% interval\\\midrule\rows{table_opponents.tex}\bottomrule\end{tabular}
 \caption{Three players with the same opponents, openings and seeds: the error-detected player at Heron noise, a classical player taking the highest of the same scores, and the duel player fed with coin flips.}\label{tab:opp}\end{table}
 
 Whole games say the same (Table~\ref{tab:games}), with one lesson about sample size. Our first batch had 16 games per level, and the encoded player scored \gFirstZero, \gFirstOne{} and \gFirstTen{} against its ideal copy at $\times0$, $\times1$ and $\times10$.
-The first of these is an ideal player against itself, where 50\% is the only sensible answer. So we played 80 fresh games per level and dropped the first batch: \gCodeZero, \gCodeOne{} and \gCodeTen. At $\times30$ neither player won a game.
+The first of these is an ideal player against itself, where 50\% is the only sensible answer. So we played 80 fresh games per level and dropped the first batch: \gCodeZero, \gCodeOne{} and \gCodeTen. Heron noise costs nothing we can see. Ten times that costs real points, although
+the encoded player still makes no illegal move, and at $\times30$ neither player won any of its 16 games.
 
 Table~\ref{tab:opp} settles who earns the wins. The classical player that takes the highest score does as well or better, so the strength is in the scores. Beating a two-ply material search is no surprise either, given that the safety feature sees the reply. The coin-flip player
-loses even to random legal play. The quantum step \emph{keeps} the knowledge in the scores under noise. It does not add any.
+is no better than random legal play. The quantum step \emph{keeps} the knowledge in the scores under noise. It does not add any.
 
 \section{Looking ahead and learning}\label{sec:learn}
 A random mover never gets better, and neither does a sampler of a fixed policy. A player should anticipate and improve. Both fit in the same circuit. Give each slot of the register a \emph{pair}, own move $m$ and reply $r$, and load
@@ -262,7 +263,7 @@ $W(m)=\sum_r q(r\mid m)\,v(m,r)$ for the expected outcome, with $W=0$ for illega
 (a) For every number of rounds $k$ with non-zero acceptance, the move read from accepted shots follows $\pi'(m)=\pi(m)W(m)/\mathrm E_\pi W$, and
 \begin{equation}\mathrm E_{\pi'}W=\mathrm E_\pi W+\frac{\mathrm{Var}_\pi W}{\mathrm E_\pi W}\ \ge\ \mathrm E_\pi W ,\end{equation}
 with equality only if all moves in the support of $\pi$ have the same expected outcome.\\
-(b) Repeating this $t$ times gives $\pi_t\propto\pi W^t$. If $m^*$ is the only best move and $\rho=\max_{m\ne m^*}W(m)/W(m^*)$, then
+(b) Repeating this $t$ times gives $\pi_t\propto\pi W^t$. Let $m^*$ be the only best move, with $\pi(m^*)>0$, and let $\rho=\max_{m\ne m^*}W(m)/W(m^*)$. Then
 \begin{equation}\pi_t(m^*)\ge1-\left(\frac1{\pi(m^*)}-1\right)\rho^{\,t}.\end{equation}
 (c) With the independent faults of Theorem~\ref{thm:bound}, circuit fidelity $F$ and ideal acceptance $S$, the noisy policy still improves on $\pi$ whenever
 \begin{equation}\frac{\mathrm{Var}_\pi W}{(\mathrm E_\pi W)^2}>\frac{1-F}{F S}.\end{equation}
