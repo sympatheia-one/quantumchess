@@ -86,3 +86,22 @@ def test_half_turns_give_the_exact_curvature_and_score_gradients_are_unbiased():
     sample = 2 * (first @ c - y)[:, None] * second
     exact = 2 * (p @ c - y) * p
     assert (abs(sample.mean(0) - exact) < 5 * sample.std(0) / math.sqrt(runs) + 1e-6).all()
+
+
+def test_the_dephased_circuit_is_a_product_of_classical_bits_with_the_right_slopes():
+    from quantumshogi import selfplay as sp
+    rng = np.random.default_rng(6)
+    a, c = rng.uniform(-2, 2, 42), rng.uniform(-1, 1, 64)
+    p = np.zeros(64)
+    p[0] = 1
+    for layer in range(4):                                      # flip each bit with probability sin^2(angle / 2)
+        for q in range(6):
+            flip = np.sin(a[12 * layer + q] / 2) ** 2
+            p = (1 - flip) * p + flip * p[np.arange(64) ^ 1 << q]
+    da, dc = np.empty(42), np.empty(64)
+    v = sp.value_and_gradient(a, c, 6, 3, -1, da, dc)
+    assert abs(v - p @ c) < 1e-12 and np.allclose(dc, p)
+    assert abs(sp.exact_values(a[:, None], c[:, None], 6, 3, -1)[0] - v) < 1e-12
+    value = lambda x: sp.value_and_gradient(x, c, 6, 3, -1, np.empty(42), np.empty(64))
+    assert np.allclose(da, [(value(a + np.pi / 2 * e) - value(a - np.pi / 2 * e)) / 2 for e in np.eye(42)])
+    assert all(da[12 * layer + 6 + q] == 0 for layer in range(3) for q in range(6))

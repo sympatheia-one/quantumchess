@@ -17,6 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 ARMS = {                            # what one control changes; everything else is equal
     "circuit": {},
     "no CZ": dict(kind=1),
+    "dephased": dict(kind=-1),
     "tanh layer": dict(kind=2),
     "linear": dict(kind=3),
     "coin labels": dict(targets=1),

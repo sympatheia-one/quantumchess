@@ -227,6 +227,8 @@ def features(s, rows):
 
 # -- the circuit ----------------------------------------------------------------------------------------------------
 # kind 0: the circuit; 1: without CZ; 2: a classical tanh layer; 3: linear. All read tables of the same size.
+# kind -1: the circuit with every qubit dephased after every layer. RZ and CZ then do nothing, and each qubit is a classical bit
+# that flips with probability sin^2(angle / 2) per layer, so P(0) - P(1) of a qubit is the product of the cosines of its RY angles.
 @jit
 def ry(re, im, q, t):
     c, s, h = np.cos(t / 2), np.sin(t / 2), 1 << q
@@ -318,6 +320,17 @@ def run(a, n, layers, kind, re, im):
 
 
 @jit
+def dephased(a, n, layers, z, p):
+    """z: [n, batch], P(0) - P(1) of every qubit; p: [2**n, batch], the bitstring probabilities, a product over the qubits."""
+    z[:], p[:] = 1.0, 1.0
+    for q in range(n):
+        for l in range(layers + 1):
+            z[q] *= np.cos(a[2 * n * l + q])
+        for i in range(len(p)):
+            p[i] *= 0.5 * (1 + (1 - 2.0 * (i >> q & 1)) * z[q])
+
+
+@jit
 def exact_values(a, c, n, layers, kind):
     """Noise-free values of a batch. a: [angles, batch]; c: [scores, batch]."""
     A, B = a.shape
@@ -328,6 +341,11 @@ def exact_values(a, c, n, layers, kind):
                 v[b] += c[k, b] * (np.tanh(a[k, b]) if kind == 2 else a[k, b])
         return np.tanh(v + c[A])
     re, im = np.empty((1 << n, B)), np.empty((1 << n, B))
+    if kind < 0:
+        dephased(a, n, layers, im, re)
+        for i in range(1 << n):
+            v += c[i] * re[i]
+        return v
     run(a, n, layers, kind, re, im)
     for i in range(1 << n):
         for b in range(B):
@@ -356,6 +374,30 @@ def gradients(a, c, n, layers, kind, da, dc):
         dc[A] = s
         return v
     D = 1 << n
+    if kind < 0:
+        z, part = np.empty((D, B)), np.empty((D, B))
+        dephased(a, n, layers, z, part)
+        dc[:] = part
+        da[:] = 0
+        for i in range(D):
+            v += c[i] * dc[i]
+        for q in range(n):
+            slope = np.zeros(B)                     # dV / dz of this qubit: the product without its own factor
+            for i in range(D):
+                for b in range(B):
+                    x = 1.0
+                    for o in range(n):
+                        if o != q:
+                            x *= 0.5 * (1 + (1 - 2.0 * (i >> o & 1)) * z[o, b])
+                    slope[b] += c[i] * x * 0.5 * (1 - 2.0 * (i >> q & 1))
+            for l in range(layers + 1):
+                for b in range(B):
+                    x = -np.sin(a[2 * n * l + q, b])
+                    for o in range(layers + 1):
+                        if o != l:
+                            x *= np.cos(a[2 * n * o + q, b])
+                    da[2 * n * l + q, b] = slope[b] * x
+        return v
     re, im, lr, li = np.empty((D, B)), np.empty((D, B)), np.empty((D, B)), np.empty((D, B))
     pr, pi, z = np.empty((D, B)), np.empty((D, B)), np.empty((D, B))
     run(a, n, layers, kind, re, im)
