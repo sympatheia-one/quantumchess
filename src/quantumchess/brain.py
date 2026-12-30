@@ -83,12 +83,13 @@ class QuantumBrain:
         # Random slot assignment: T1 decay favours |0...0>, so a sorted list would let noise
         # point at the best move and flatter the results.
         field_ = [domain[i] for i in self._rng.permutation(len(domain))]
-        rounds = 0
+        rounds, opening_slates = 0, []
         while True:
             rounds += 1
             size = self._kernel.size
             slates = [Slate(c := field_[i:i + size], np.array([logits[p] for p in c]))
                       for i in range(0, len(field_), size)]
+            opening_slates = opening_slates or slates
             samples = self._round(slates)
             if len(slates) == 1:
                 break
@@ -98,8 +99,10 @@ class QuantumBrain:
                 break
             field_ = [winners[i] for i in self._rng.permutation(len(winners))]
         final = samples[0]
+        # show the first-round slate the answer came from: it still mixes legal and illegal moves
+        shown = next((s for s in opening_slates if final and final[0] in s.entries), slates[0])
         return Thought(final, Counter(final), scores, set(legal), rounds, len(final),
-                       self.device.shots_used - shots_before, self._kernel.describe(slates[0]))
+                       self.device.shots_used - shots_before, self._kernel.describe(shown))
 
     def _round(self, slates) -> list[list[Pair]]:
         jobs = self._kernel.jobs(slates)

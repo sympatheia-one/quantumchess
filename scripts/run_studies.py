@@ -1,6 +1,6 @@
 """Regenerate every number in the paper. Sections are independent:
 
-    python scripts/run_studies.py positions controls amplification kernels games opponents \
+    python scripts/run_studies.py positions paired controls amplification kernels games opponents \
         interference generations baseline
 """
 import json
@@ -56,6 +56,16 @@ def amplification():
     """P(the single good move) after k Grover iterations at device noise."""
     cells = [dict(n=n, k=k, noise=x, seed=0) for n in (3, 4) for x in (0, 1, 3, 10) for k in (0, 1, 2, 3)]
     return run(st.amplification_cell, cells)
+
+
+def paired():
+    """Ideal vs Heron noise on the same positions, 8 seeds; raw win-probability losses are kept so
+    that differences can be paired and clustered by position."""
+    cells = [dict(kernel=k, votes=1, noise=n, seed=s) for k in ("amplitude", "duel", "duel422")
+             for n in (0, 1) for s in range(100, 108)]
+    return [{"kernel": c["kernel"], "noise": c["noise"], "seed": c["seed"],
+             "illegal": [r[1] for r in c["rows"]], "win_loss": [r[3] for r in c["rows"]]}
+            for c in run(st.position_cell, cells)]
 
 
 def controls():
