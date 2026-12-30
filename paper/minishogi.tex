@@ -270,6 +270,20 @@ Trained on it, against random mover & \hwAfterRandom & \hwSimRandom & \hwCoinRan
 \quad against its untrained self & \hwDuel & \hwSimDuel & \hwCoinDuel &\\\bottomrule
 \end{tabular}\caption{The chip next to its simulation and to coin flips. Before training the circuit scores \hwBeforeRandom{} against the random mover \hwBeforeGreedy{} against the greedy player, and \engineChipBefore{} against the engine. Simulated training was repeated with \hwSimSeeds{} seeds and the coin control with \hwCoinSeeds; ranges are given. On the chip it was done once.}\label{tab:hw}\end{table}
 
+\section{Where the moves come from}\label{sec:evidence}
+A quantum computer in a loop with a laptop invites a fair question: who is playing? A program could send circuits to a chip, ignore the answers, and move by some engine hidden in the classical part. So we did two things. We followed the bits, and we pulled out parts.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_evidence}
+\caption{One move of \texttt{ibm\_kingston} against Fairy-Stockfish. (a) The chip drops its bishop with \texttt{\evMove}. (b) Each of the four circuits for this move ran on six qubits; grey qubits were busy with other moves in the same shots. (c) The 256 bitstrings of each circuit, IBM job \texttt{\evJob}. Bars further right are better for the opponent. (d) The averages with the sign turned give the value of the move, and the largest of \evMoves{} values is played. Shot noise is visible: exact arithmetic would have preferred another drop by a hair. (e) Score of the trained player when parts of the quantum computer are removed, in simulation; lines are 95\% intervals.}\label{fig:evidence}\end{figure}
+
+\emph{Following the bits.} IBM keeps the raw results of every job. We downloaded those of the ten games against Fairy-Stockfish, \evCircuits{} circuits and \evBits{} million bitstrings, and gave a fresh program nothing but the rules, the learned scores of the 64 bitstrings, and the counts. It reproduced all \evDecisions{} moves. The rules alone settle \evRules{} of them, a mate in one or a repetition; the other \evCircuit{} were
+decided by the counts. Next we shuffled the counts between the boards of the same job. These are real data from the same chip in the same second, only attached to the wrong moves. The program now finds the best move of the exact circuit in \evSameSwapped{} of the cases instead of \evSameChip, about as often as with coin flips (\evSameCoin). So the choice travels through the bitstrings, and through nothing else.
+
+\emph{Pulling out parts.} The remaining question is which part of the circuit matters. We kept the angles and changed the circuit (Figure~\ref{fig:evidence}e). With coin flips in place of bitstrings the score against the two-ply search is \evGamesCoin. If all qubits are also measured after every layer, every gate and angle is still there, but amplitudes cannot interfere, and what remains is a classical random walk on bitstrings. It scores \evGamesWalk, down from
+\evGamesFull. Without the CZ gates the score is \evGamesNoCz. In this player, then, interference within single qubits carries more than entanglement between them. These circuits were trained intact, so the numbers say what this player uses, not what a circuit without the part could learn; Section~\ref{sec:arms} has that comparison.
+
+None of this shows that a quantum computer is \emph{needed}. Six qubits are easily simulated, and the simulator plays the same game. It shows that when the chip is in the loop, the chip decides. The page \texttt{docs/shogi/chip.html} replays the ten games from the counts and lets the reader swap the source of the bits.
+
 \section{Playing a human}
 Your opponent evaluates every legal move, on average about 35, with four circuits and 256 shots each. That is one job of about \moveSeconds{} metered seconds, so a game of 30 moves uses \gameMinutes{} minutes of the allowance, plus whatever time the queue takes.
 {\small\begin{verbatim}

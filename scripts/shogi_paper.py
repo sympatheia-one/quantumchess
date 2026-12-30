@@ -97,6 +97,111 @@ def circuit_figure():
     save(fig, "shogi_circuit")
 
 
+def shogi_board(ax, p, moves=()):
+    """The board from the mover's side, with arrows for moves."""
+    ax.set_aspect("equal"), ax.axis("off")
+
+    def piece(x, y, c):
+        up, k = (1, c) if c < 11 else (-1, c - 10)
+        shape = np.array([[0, .43], [.3, .27], [.38, -.4], [-.38, -.4], [-.3, .27]]) * [1, up] + [x, y]
+        ax.add_patch(Polygon(shape, fc="#f6f0df" if up == 1 else "#d9d9d9", ec=INK, lw=0.7))
+        ax.text(x, y - .05 * up, LETTERS[k], ha="center", va="center", rotation=0 if up == 1 else 180, fontsize=9)
+
+    where = {}
+    for s, c in enumerate(p.board):
+        r, f = divmod(s, 5)
+        ax.add_patch(Rectangle((f, r), 1, 1, fc="white", ec=SOFT, lw=0.8))
+        where[s] = (f + .5, r + .5)
+        if c:
+            piece(f + .5, r + .5, c)
+    for side, y in ((0, -.65), (1, 5.65)):
+        x = 1.6
+        for i, n in enumerate(p.hands[side]):
+            for _ in range(n):
+                piece(x, y, i + 1 + 10 * side)
+                where.setdefault(25 + i if side == 0 else ("far", i), (x, y))
+                x += .85
+        ax.text(0, y, "chip" if side == 0 else "engine", va="center", color=SOFT, fontsize=7.5)
+    for m, colour in moves:
+        ax.annotate("", where[m.to], where[m.frm], arrowprops=dict(arrowstyle="-|>,head_length=.5,head_width=.25", color=colour, lw=2.4, shrinkA=5, shrinkB=1))
+    ax.set(xlim=(-.1, 5.1), ylim=(-1.2, 6.2))
+
+
+def evidence_figure(game=0, step=3):
+    """One move of a real game, from the board to the chip and back, and what is left when parts are pulled out."""
+    from shogi_evidence import BITS, MATCH, decisions
+    match, z, ev, net = json.loads(MATCH.read_text()), np.load(BITS), load("evidence"), primed()
+    d = [d for d in decisions(match) if d["game"] == game][step]
+    first = np.concatenate([[0], np.cumsum(z["rows"])])
+    t, J, copies = d["turn"], int(z["rows"][d["turn"]]) // net.members, z["wires"].shape[1]
+    counts = z["counts"][first[t]:first[t + 1]].reshape(net.members, J, 64)
+    v = np.where(d["row"] < 0, d["fixed"], -np.einsum("mbk,mk->b", counts / 256, net.c.astype(float))[d["row"]] / net.members)
+    exact = np.where(d["row"] < 0, d["fixed"], -net.values(d["boards"]))
+    order = np.argsort(-v)
+    best, b = order[0], d["row"][order[0]]
+    assert d["moves"][best] == d["played"]
+    hues = [BLUE, ORANGE, AQUA, "#8a5cd6"]
+    fig = plt.figure(figsize=(6.8, 5.6))
+    top = fig.add_gridspec(1, 3, left=0, right=1, top=.96, bottom=.47, width_ratios=[1, 1.5, 1.05], wspace=.12)
+    low = fig.add_gridspec(1, 2, left=.075, right=1, top=.35, bottom=.02, width_ratios=[1.25, 1], wspace=.62)
+    ax = fig.add_subplot(top[0])
+    shogi_board(ax, d["now"], [(d["played"], ORANGE)])
+    ax.set_title("a  the position", y=1.0)
+
+    cx = fig.add_subplot(top[1])
+    cx.axis("off"), cx.set_aspect("equal")
+    at = {20 * r + f: (f, -2 * r) for r in range(8) for f in range(16)}
+    for x, y in z["edges"].tolist():
+        if y % 20 >= 16 and x // 20 == y // 20:
+            at[y] = (at[x][0], at[x][1] - 1)
+    wires = z["wires"][t]
+    busy = {int(q) for w in wires for q in w}
+    mine = {int(q): m for m in range(net.members) for q in wires[(m * J + b) % copies]}
+    line = {tuple(sorted(map(int, w[i:i + 2]))) for w in wires for i in range(5)}
+    for x, y in z["edges"].tolist():
+        on = (x, y) in line
+        colour = hues[mine[x]] if on and x in mine else "#b5b5b5" if on else RULE
+        cx.plot(*zip(at[x], at[y]), color=colour, lw=2.6 if on and x in mine else 1.4 if on else .7, zorder=1)
+    for q, (x, y) in at.items():
+        cx.plot(x, y, "o", ms=5.4 if q in mine else 3.6, color=hues[mine[q]] if q in mine else "#b5b5b5" if q in busy else "white",
+                mec="white" if q in mine else "#b5b5b5", mew=.6, zorder=2)
+    cx.set_title("b  the 156 qubits; coloured: this move", y=1.0)
+
+    hx = top[2].subgridspec(4, 1, hspace=.55)
+    for m in range(net.members):
+        a, o = fig.add_subplot(hx[m]), np.argsort(net.c[m])
+        a.bar(range(64), counts[m, b][o], width=.8, color=hues[m])
+        a.set(xticks=[], yticks=[], xlim=(-1, 64))
+        a.spines["left"].set_visible(False), a.grid(False)
+        a.text(1, .97, f"average {counts[m, b] @ net.c[m] / 256:+.2f}".replace("-", "\N{MINUS SIGN}"), transform=a.transAxes, ha="right", va="top", fontsize=7, color=INK)
+        if m == 0:
+            a.set_title("c  the bitstrings it returned")
+        if m == net.members - 1:
+            a.set_xlabel("64 bitstrings, by learned score", fontsize=7.5)
+
+    vx, n = fig.add_subplot(low[0]), 10
+    vx.barh(range(n), v[order[:n]], height=.62, color=[ORANGE] + ["#a9c9ee"] * (n - 1))
+    vx.plot(exact[order[:n]], range(n), "|", ms=9, mew=1.6, color=INK)
+    vx.set_yticks(range(n), [d["now"].uci(d["moves"][i]) for i in order[:n]], color=INK, fontsize=7.5)
+    vx.invert_yaxis(), vx.grid(axis="y", visible=False), vx.axvline(0, color=SOFT, lw=.8)
+    vx.set_title(f"d  value of the best {n} of {len(v)} moves"), vx.set_xlabel("bars: measured; ticks: exact")
+    gx, rows = fig.add_subplot(low[1]), [("nothing removed", "trained circuit"), ("no CZ gates", "CZ gates removed"), ("measured after\nevery layer", "measured after every layer"), ("coin flips\nfor bits", "coin flips for bits")]
+    for i, (label, key) in enumerate(rows):
+        g = ev["games"][key]
+        gx.barh(i, g["score"], height=.62, color=BLUE if i == 0 else "#a9c9ee", xerr=g["ci"], error_kw=dict(ecolor=INK, elinewidth=1))
+        gx.text(g["score"] + g["ci"] + .03, i, f"{100 * g['score']:.0f} %", va="center", fontsize=7.5)
+    gx.set_yticks(range(len(rows)), [r[0] for r in rows], color=INK), gx.invert_yaxis(), gx.grid(axis="y", visible=False)
+    gx.set(xlim=(0, 1.1), xticks=[0, .5, 1]), gx.set_title("e  pull out a part"), gx.set_xlabel("score against two-ply search")
+    save(fig, "shogi_evidence")
+    macro("evDecisions", ev["decisions"]), macro("evRules", ev["by_rules"]), macro("evCircuit", ev["by_circuit"]), macro("evBits", f"{ev['bitstrings'] / 1e6:.2f}")
+    macro("evCircuits", f"{ev['circuits']:,}"), macro("evJob", str(z["jobs"][t])), macro("evMove", d["now"].uci(d["played"])), macro("evMoves", len(v))
+    for name, key in (("Chip", "chip"), ("Swapped", "swapped"), ("Coin", "coin"), ("NoCz", "no_cz"), ("Walk", "walk")):
+        macro("evSame" + name, pct(ev["same"][key]))
+    for name, key in (("Full", "trained circuit"), ("NoCz", "CZ gates removed"), ("Walk", "measured after every layer"), ("Coin", "coin flips for bits")):
+        macro("evGames" + name, pct(ev["games"][key]["score"]))
+    assert ev["replayed"] == ev["decisions"]
+
+
 def stream_figure():
     d = load("stream")
     s = d["sampled"]
@@ -364,7 +469,7 @@ def rest():
 
 
 if __name__ == "__main__":
-    circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), engine_table(), rest()
+    circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     for name, text in json.loads((ROOT / "paper/minishogi_sentences.json").read_text()).items():
         macro(name, text)
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
