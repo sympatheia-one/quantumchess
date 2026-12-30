@@ -183,19 +183,30 @@ class RulesOracle:
         return next((d for d in DIRS if b in ray(a, d)), None)
 
     def _build(self):
+        self.blocks = {}                                 # name: (first gate, one past the last gate)
+        def close(name):
+            self.blocks[name] = (max((b for _, b in self.blocks.values()), default=0), len(self.gates))
         self._pseudo_moves()
+        close("move possible")
         self._move_piece()
+        close("make the move")
         start = len(self.gates)
         self._count_answers()
+        close("count answers")
         answers = self.gates[start:]
         for t in range(20):
             self._x(self.mate, (self.frm, 25), (self.to, t), (self.king, t + 5), (self.count, 0))
+        close("pawn mate")
         self.gates += answers[::-1]
+        close("uncount answers")
         for k in range(25):
             self._attack_rays(k, False, (self.sq[k], OWN[K]))
+        close("king attacked")
         compute = list(self.gates)
         self._x(self.legal, ([self.pseudo], 1), ([self.mate], 0), (self.rays, 0))
+        close("answer")
         self.gates += compute[::-1]
+        close("undo")
 
     # -- use ----------------------------------------------------------------------------------------
     def encode(self, p: Position) -> dict[int, int]:

@@ -21,7 +21,8 @@ from quantumchess.devices import calibration
 from quantumshogi.engine import heron_noise
 from quantumshogi.learn import estimate, metered_seconds
 from quantumshogi.net import Net, checkpoints, features, primed
-from quantumshogi.rules import LETTERS, Game, Position
+from quantumshogi.oracle import B, ENEMY, K, OWN, R as ROOK, rules_oracle
+from quantumshogi.rules import LETTERS, Game, Move, Position
 from quantumshogi import selfplay as sp
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -176,6 +177,102 @@ def circuit_figure():
         bx.text(k * 1.15 + (k // 2) * 0.55, 5.72, "$R_Y$" if k % 2 == 0 else "$R_Z$", ha="center")
     bx.set(xlim=(-1.2, 10.5), ylim=(-0.55, 6))
     save(fig, "shogi_circuit")
+
+
+def oracle_figure():
+    """The rules circuit: its blocks, and three gates taken from the gate list, for the board of the circuit figure."""
+    o, p, sq = rules_oracle(), middle_game(), lambda t: 5 * (int(t[1]) - 1) + "abcde".index(t[0])
+    size = {k: b - a for k, (a, b) in o.blocks.items()}
+    assert sum(size.values()) == len(o.gates) and size["answer"] == 1
+    fig = plt.figure(figsize=(6.8, 6.6))
+    top, *low = fig.add_axes([0, .53, 1, .47]), fig.add_axes([0, 0, .36, .5]), fig.add_axes([.36, 0, .34, .5]), fig.add_axes([.72, 0, .28, .5])
+    for a in (top, *low):
+        a.axis("off")
+    # a: registers against blocks
+    wires = [("move", 11, "from, to, promote"), ("position", 110, "25 squares, king, hand"), ("piece, taken", 8, "for making the move"), ("rays", 8, "one per direction"),
+             ("count, hit", 5, "answers to a pawn drop"), ("possible", 1, ""), ("pawn mate", 1, ""), ("legal", 1, "the answer")]
+    ys = [len(wires) - i for i in range(len(wires))]
+    top.set(xlim=(-3.1, 12.3), ylim=(-.4, 10.5))
+    top.text(-3.05, 10.25, "a  the whole circuit, 145 qubits", va="center", fontsize=9)
+    for (name, n, note), y in zip(wires, ys):
+        top.plot([0, 12.2], [y, y], color=SOFT, lw=.8, zorder=0)
+        top.text(-.55, y + (.17 if note else 0), name, ha="right", va="center", fontsize=8.5)
+        top.text(-.55, y - .22, note, ha="right", va="center", fontsize=6.3, color=SOFT)
+        if n > 1:
+            top.plot([.12, .28], [y - .14, y + .14], color=SOFT, lw=.8)
+        top.text(-.05, y + .2, n, ha="center", va="center", fontsize=6.8, color=SOFT)
+    M, P, T, A, C, S, D, L = range(8)
+    steps = [("move possible", "can the\npiece go\nthere?", (M, P), (S,)), ("make the move", "make\nthe\nmove", (M,), (P, T)), ("count answers", "count\nanswers to\na pawn drop", (M, P), (A, C)),
+             ("pawn mate", "no answer:\npawn mate", (M, P, C), (D,)), ("uncount answers", "undo\nthe count", (M, P), (A, C)), ("king attacked", "is my king\nattacked?", (P,), (A,)),
+             ("answer", "all well:\nlegal", (A, S, D), (L,)), ("undo", "undo\nall but\nthe answer", (M,), (P, T, A, C, S, D))]
+    for i, (key, text, reads, writes) in enumerate(steps):
+        x = 1.15 + 1.42 * i
+        hi, lo = ys[min(reads + writes)], ys[max(reads + writes)]
+        top.plot([x, x], [hi, lo], color=BLUE, lw=1.1, zorder=1)
+        if key == "answer":
+            for w in reads:
+                top.plot(x, ys[w], "o", ms=5.5, mfc=BLUE if w == S else "white", mec=BLUE)
+            top.add_patch(matplotlib.patches.Ellipse((x, ys[L]), .3, .44, fc="white", ec=BLUE, lw=1.2, zorder=3))
+            top.plot([x, x], [ys[L] - .22, ys[L] + .22], color=BLUE, lw=1.2, zorder=4), top.plot([x - .15, x + .15], [ys[L]] * 2, color=BLUE, lw=1.2, zorder=4)
+        else:
+            for w in reads:
+                top.plot(x, ys[w], "o", ms=5, color=BLUE)
+            groups = []                                         # neighbouring registers share one box
+            for w in writes:
+                groups[-1].append(w) if groups and groups[-1][-1] == w - 1 else groups.append([w])
+            for g in groups:
+                top.add_patch(Rectangle((x - .36, ys[g[-1]] - .36), .72, len(g) - 1 + .72, fc="#e4effc", ec=BLUE, lw=1, zorder=2))
+        top.text(x, 9.05, text, ha="center", va="center", fontsize=7, linespacing=1.1)
+        top.text(x, .05, f"{size[key]:,}", ha="center", va="center", fontsize=7.5)
+    top.text(-.55, .05, "gates", ha="right", va="center", fontsize=7.5)
+
+    # b-d: single gates, as they stand in the list
+    label = {}
+    for name, reg in o.registers.items():
+        for i, q in enumerate(reg):
+            label[q] = (name, i)
+    def gate(block, wanted):
+        a, b = o.blocks[block]
+        got = [g for g in o.gates[a:b] if wanted(dict([(q, 1) for q in g[0]] + [(q, 0) for q in g[1]]))]
+        return got
+    def value(ctrl, reg):
+        return sum(ctrl[q] << i for i, q in enumerate(reg)) if all(q in ctrl for q in reg) else None
+    def draw(ax, title, g, groups, target, width=1.0):
+        pos, neg, t = g
+        ctrl, y, used = {**{q: 1 for q in pos}, **{q: 0 for q in neg}}, 0, []
+        for text, qs in groups:
+            top_y = y
+            for q in qs:
+                ax.plot([0, 1], [-y, -y], color=SOFT, lw=.7, zorder=0)
+                ax.plot(.5, -y, "o", ms=4.6, mfc=BLUE if ctrl[q] else "white", mec=BLUE, zorder=3)
+                used.append(q)
+                y += 1
+            ax.text(-.12, -(top_y + y - 1) / 2, text, ha="right", va="center", fontsize=7, linespacing=1.05)
+            if len(qs) > 1:
+                ax.plot([-.06, -.06], [-top_y + .25, -y + .75], color=SOFT, lw=.8)
+            y += .55
+        assert sorted(used) == sorted(ctrl), (title, len(used), len(ctrl))
+        ax.plot([0, 1], [-y, -y], color=SOFT, lw=.7, zorder=0)
+        ax.plot([.5, .5], [0, -y - .42], color=BLUE, lw=1.1, zorder=1)
+        ax.add_patch(matplotlib.patches.Ellipse((.5, -y), .17, .84, fc="white", ec=BLUE, lw=1.2, zorder=2))
+        ax.plot([.5, .5], [-y - .42, -y + .42], color=BLUE, lw=1.1, zorder=4), ax.plot([.415, .585], [-y, -y], color=BLUE, lw=1.1, zorder=4)
+        ax.text(-.12, -y, target, ha="right", va="center", fontsize=7)
+        ax.set(xlim=(-1.55, 1.1), ylim=(-26.5, 2.4))
+        ax.text(-1.5, 1.7, title, va="center", fontsize=9)
+    c2, a4, b3, a1, a5 = map(sq, ("c2", "a4", "b3", "a1", "a5"))
+    assert p.board[c2] == B and Move(c2, a4, False) in p.legal_moves
+    g, = gate("move possible", lambda c: value(c, o.frm) == c2 and value(c, o.to) == a4 and value(c, o.sq[c2]) == OWN[B])
+    draw(low[0], "b  can the bishop go from c2 to a4?", g, [("move starts on c2", o.frm), ("move ends on a4", o.to), ("no promotion", [o.promo]), ("our bishop on c2", o.sq[c2]), ("b3 is empty", o.sq[b3]), ("not our piece on a4", [o.sq[a4][3]])], "possible")
+    g, = gate("king attacked", lambda c: value(c, o.sq[a1]) == OWN[K] and value(c, o.sq[a5]) == ENEMY[ROOK])
+    draw(low[1], "c  does the rook on a5 give check?", g, [("our king on a1", o.sq[a1]), ("a2 is empty", o.sq[5]), ("a3 is empty", o.sq[10]), ("a4 is empty", o.sq[15]), ("their rook on a5", o.sq[a5])], f"ray {label[g[2]][1] + 1}")
+    g = o.gates[o.blocks["answer"][0]]
+    draw(low[2], "d  the answer", g, [("possible", [o.pseudo]), ("no pawn mate", [o.mate]), ("no check from\nany of the\n8 directions", o.rays)], "legal")
+    save(fig, "shogi_oracle")
+    tof = lambda n: max(0, 2 * n - 3)
+    macro("orMoveGates", f"{size['move possible']:,}"), macro("orAttackGates", f"{size['king attacked']:,}")
+    g, = gate("move possible", lambda c: value(c, o.frm) == c2 and value(c, o.to) == a4 and value(c, o.sq[c2]) == OWN[B])
+    n = len(g[0]) + len(g[1])
+    macro("orBishopControls", n), macro("orBishopToffoli", tof(n)), macro("orBishopCz", 6 * tof(n))
 
 
 def shogi_board(ax, p, moves=()):
@@ -697,7 +794,7 @@ def sentences():
 
 
 if __name__ == "__main__":
-    overview_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), quantum_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
+    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), quantum_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))

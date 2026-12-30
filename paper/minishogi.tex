@@ -109,7 +109,7 @@ lookahead is one batch of circuits. We follow their recipe.
 
 None of the parts is ours. This paper documents the assembly and tests it. We did not come across an earlier quantum value function that learns a board game by self-play, or a reversible circuit for a shogi variant, but the search was not exhaustive and we claim no priority. The theorems below are short consequences of known facts, stated so that each step of the construction can be checked.
 
-\section{The rules fit}
+\section{The rules fit}\label{sec:rules}
 The rules circuit reads a position and a move and flips one qubit if the move is legal. A position takes 110 qubits: four per square, five for the address of the enemy king, and five that say which pieces we hold. The move takes 11. Two
 tricks save qubits. A square can hold ten kinds of piece from either side, but promoted pawns and silvers move like golds and share their code, and the enemy king is written as a gold too, which it resembles except for two diagonals. That leaves sixteen codes per square. And an attack test needs no counter: looking outwards from a square, at most one piece
 can attack along each of the eight directions, so eight qubits and XOR replace a count and OR.
@@ -121,11 +121,20 @@ and no mate by dropping a pawn.
 \end{theorem}
 The proof is in Appendix~\ref{app:oracle}. By linearity the circuit is then also correct on superpositions of moves and positions.
 
+\begin{figure}[p]\centering\includegraphics[width=\linewidth]{shogi_oracle}
+\caption{The rules circuit that we built and do not run on the QPU. (a) Its registers, with their number of qubits, and its eight steps. A box marks the registers that a step changes, a dot those it reads. (b--d) Three of its \orGates{} gates, for the board of Figure~\ref{fig:circuit}. Each is one $X$ gate with many controls: a filled dot asks for a 1, an open dot for a 0, and the qubit at the bottom flips if all of them agree. Gate (b) fires, because the bishop can go there. Gate (c) does not, because our pawn stands on a2.}\label{fig:oracle}\end{figure}
+
+\paragraph{What the circuit looks like.} Figure~\ref{fig:oracle} shows it. Every rule becomes a gate with many controls. ``A bishop goes from c2 to a4 if b3 is empty and none of our pieces is on a4'' is one gate with \orBishopControls{} controls (b), and there is one such gate for every kind of piece, every origin and every target. Together they are the first step, \orMoveGates{} gates. The circuit then makes the move on its own board, asks along each of the eight directions whether the king is attacked (c),
+and flips the answer if all is well (d). The last step runs everything except (d) backwards. Without it the work qubits would remember which move was tried, and the moves could no longer interfere. The expensive part is one rule: a pawn may not be dropped to give mate, and to check it the circuit has to count the opponent's answers.
+
 As built, the circuit has \orGates{} gates. A proof about a circuit says nothing about typing errors in the program that builds it, so we also tested the program. We ran its gate list on all 2048 values of the move register, for \orPositions{} positions, \orDrops{} of them chosen because a mating pawn drop was available. All \orAnswers{} million answers agree with a plain program of the rules, and the
 work qubits returned to zero every time. The plain program in turn agrees with the library of Fairy-Stockfish~\cite{fairy}, which leaves mating pawn drops to its caller; those were the only differences. Repetition is a property of the game, not of the position, and stays with the arbiter.
 
 So the rules fit into the 156 qubits of a Heron QPU, but not into its coherence time. With two extra ancillas a gate with $n$ controls takes $2n-3$ Toffolis~\cite{khattar}, which makes \orToffoli{} million Toffolis here. At today's error rates of a few in a thousand, a few hundred
-two-qubit gates use up a Heron QPU's fidelity. We have therefore run this circuit only as a list of classical gates. In everything that follows the laptop applies the rules and the QPU judges the positions.
+two-qubit gates use up a Heron QPU's fidelity. The single gate of Figure~\ref{fig:oracle}b takes \orBishopToffoli{} Toffolis, or about \orBishopCz{} CZ gates before any routing, so one bishop move out of \orMoveGates{} piece moves already spends the budget. We have therefore run this circuit only as a list of classical gates.
+
+\paragraph{What replaces it.} In everything that follows the laptop applies the rules. It lists the legal moves with an ordinary program, the same one the circuit was tested against, and sends one six-qubit circuit per move and ensemble member to the QPU, which judges the resulting boards. For one position the two ways give the same moves. What is lost is the superposition: the rules circuit answers for all 2048 values of the move register in one call, which is what a quantum search over moves would need, while the laptop goes through the moves one at a time. With about 35 moves
+per position the laptop needs microseconds, so nothing is lost in practice.
 
 \section{A board is a stream of rotations}\label{sec:stream}
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_circuit}
@@ -506,6 +515,13 @@ All games are in \texttt{results/shogi\_hw\_games\_*.json}.
   python scripts/shogi_studies.py foresight        # ranking of mating moves
   python scripts/shogi_paper.py                    # figures and numbers
 \end{verbatim}}
+The rules circuit of Section~\ref{sec:rules} is available as a Qiskit circuit; building it takes a few seconds.
+\begin{verbatim}
+  from quantumshogi.oracle import rules_oracle
+  oracle = rules_oracle()
+  oracle.blocks                      # the steps of Figure 2, as ranges of gates
+  circuit = oracle.to_qiskit()       # 145 qubits, 92,373 controlled X gates
+\end{verbatim}
 Simulated results repeat exactly for a given seed, whatever the number of threads. Results from the QPU do not, which is why the raw bitstrings are stored.
 
 \section{Proof of Theorem~\ref{thm:oracle}}\label{app:oracle}

@@ -37,8 +37,8 @@ def run(model, seed, lr, layers, spread, games, positions=640_000, stage="tune")
         learner.collect(100)
         loss = learner.fit(400, lr=sp.rate(i / rounds, lr))
     me = (100, sp.player(learner.net(), kind=KINDS[model]))
-    score = {str(d): float(sp.matches(me, (d, sp.player()), games, seed=4000 + seed)[0].mean()) for d in (2, 3)}
-    row = dict(stage=stage, model=model, seed=seed, lr=lr, layers=layers, spread=spread, positions=positions, loss=loss, score=score["2"], score3=score["3"])
+    score = {str(d): float(sp.matches(me, (d, sp.player()), games, seed=4000 + seed)[0].mean()) for d in ((2,) if stage == "tune" else (2, 3))}
+    row = dict(stage=stage, model=model, seed=seed, lr=lr, layers=layers, spread=spread, positions=positions, loss=loss, score=score["2"], score3=score.get("3"))
     with open(OUT, "a") as f:
         f.write(json.dumps(row) + "\n")
     print(row, flush=True)
