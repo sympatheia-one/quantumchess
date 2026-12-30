@@ -413,9 +413,15 @@ def hardware_figure():
     macro("simEngineScore", pct(f["score"])), macro("simEngineCi", f"{100 * f['ci']:.0f}")
     game = min((g for i, (g, p) in enumerate(zip(e["moves"], e["points"])) if p == 1 and i % 2 == 0), key=len).split()
     macro("chipGame", " ".join(f"{i // 2 + 1}.~{m}" if i % 2 == 0 else m for i, m in enumerate(game)))
+    x = load("hw_games_ibm_kingston_engine10_replies4")
+    macro("chipTenGames", word[x["games"]]), macro("chipTenWins", word[sum(p == 1 for p in x["points"])]), macro("chipTenSeconds", f"{x['seconds']:.0f}")
+    for level, name in ((0, "Zero"), (3, "Three"), (5, "Five"), (10, "Ten"), (20, "Twenty")):
+        macro("look" + name, pct(load(f"hw_games_sim1ibm_kingston_engine{level}_replies4")["score"]))
+        if level >= 5:
+            macro("one" + name, pct(load(f"hw_games_sim1ibm_kingston_engine{level}")["score"]))
     macro("hwPredicted", f"{metered_seconds(l['circuits'] / l['updates'], l['shots'], l['copies']):.1f}"), macro("hwCharged", f"{l['seconds'] / l['updates']:.1f}")
     jobs, total = [], 0
-    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games, two-ply search", "hw_games_ibm_kingston"), ("Games, Fairy-Stockfish", "hw_games_ibm_kingston_engine0"), ("Training", "hw_learn_ibm_kingston")]:
+    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games, two-ply search", "hw_games_ibm_kingston"), ("Games, Fairy-Stockfish level 0", "hw_games_ibm_kingston_engine0"), ("Games, Fairy-Stockfish level 10", "hw_games_ibm_kingston_engine10_replies4"), ("Training", "hw_learn_ibm_kingston")]:
         d = load(name)
         runs = d.get("runs", [d])
         n, sec = sum(len(r["jobs"]) for r in runs), sum(r["seconds"] for r in runs)
