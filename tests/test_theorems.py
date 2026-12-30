@@ -105,3 +105,35 @@ def test_the_dephased_circuit_is_a_product_of_classical_bits_with_the_right_slop
     value = lambda x: sp.value_and_gradient(x, c, 6, 3, -1, np.empty(42), np.empty(64))
     assert np.allclose(da, [(value(a + np.pi / 2 * e) - value(a - np.pi / 2 * e)) / 2 for e in np.eye(42)])
     assert all(da[12 * layer + 6 + q] == 0 for layer in range(3) for q in range(6))
+
+
+def test_bits_that_remember_the_stream():
+    """kind -2 is the streamed circuit dephased after every small rotation; kind -3 is any update of single bits."""
+    from quantumshogi import selfplay as sp
+    rng, n, layers = np.random.default_rng(8), 2, 2
+    W, rows, c = rng.uniform(-1, 1, (5, n * (2 * layers + 1))).astype(np.float32), np.array([3, 0, 4]), rng.uniform(-1, 1, 2 ** n)
+
+    def brute(W, kind):                                     # the full distribution of the bits, one piece at a time
+        p = np.zeros(2 ** n)
+        p[0] = 1
+        for l in range(layers + (kind == -2)):
+            for f in rows:
+                for q in range(n):
+                    up = np.sin(W[f, 2 * n * l + q] / 2) ** 2
+                    down = up if kind == -2 else np.sin(W[f, 2 * n * l + n + q] / 2) ** 2
+                    new = np.zeros_like(p)
+                    for b in range(len(p)):
+                        leave = down if b >> q & 1 else up
+                        new[b] += p[b] * (1 - leave)
+                        new[b ^ 1 << q] += p[b] * leave
+                    p = new
+        return p @ c
+
+    for kind in (-2, -3):
+        da, dc = np.empty((3, W.shape[1])), np.empty(2 ** n)
+        assert abs(sp.remember_gradients(W, rows, c, n, layers, kind, da, dc) - brute(W, kind)) < 1e-6
+        for i, f in enumerate(rows):
+            for k in range(W.shape[1]):
+                d = np.zeros(W.shape, float)
+                d[f, k] = 1e-5
+                assert abs((brute(W + d, kind) - brute(W - d, kind)) / 2e-5 - da[i, k]) < 1e-5

@@ -330,6 +330,72 @@ def dephased(a, n, layers, z, p):
             p[i] *= 0.5 * (1 + (1 - 2.0 * (i >> q & 1)) * z[q])
 
 
+# -- six classical bits as the memory of the stream ------------------------------------------------------------------
+# kind -1 dephases the qubits after every layer, when the pieces have been added up already. The next two models have to
+# add with the memory itself: the pieces arrive one by one and change six bits, and nothing else is remembered.
+#   kind -2: bit q flips with probability sin^2(w/2), w the RY angle of the piece. This is the streamed circuit with every
+#            qubit dephased after every small rotation.
+#   kind -3: any update of a single bit. A piece turns 0 into 1 with probability sin^2(w/2) and 1 into 0 with
+#            probability sin^2(w'/2); `layers` passes over the pieces.
+@jit
+def remember(W, rows, m, n, layers, kind, z):
+    """z[q] = P(0) - P(1) of every bit after the stream."""
+    z[:] = 1.0
+    for l in range(layers + (kind == -2)):
+        for i in range(m):
+            w = W[rows[i]]
+            for q in range(n):
+                if kind == -2:
+                    z[q] *= np.cos(w[2 * n * l + q])
+                else:
+                    up, down = np.sin(w[2 * n * l + q] / 2) ** 2, np.sin(w[2 * n * l + n + q] / 2) ** 2
+                    z[q] = z[q] * (1 - up - down) + down - up
+
+
+@jit
+def remember_gradients(W, rows, c, n, layers, kind, da, dc):
+    """Value of one board, with derivatives by every table entry used, da[piece, angle], and by score."""
+    m, steps = len(rows), len(rows) * (layers + (kind == -2))
+    before, z = np.empty((steps + 1, n)), np.ones(n)
+    before[0], da[:], t = 1.0, 0.0, 0
+    for l in range(steps // m):
+        for i in range(m):
+            for q in range(n):
+                if kind == -2:
+                    z[q] *= np.cos(W[rows[i], 2 * n * l + q])
+                else:
+                    up, down = np.sin(W[rows[i], 2 * n * l + q] / 2) ** 2, np.sin(W[rows[i], 2 * n * l + n + q] / 2) ** 2
+                    z[q] = z[q] * (1 - up - down) + down - up
+            t += 1
+            before[t] = z
+    v, back = 0.0, np.zeros(n)
+    for i in range(1 << n):
+        p = 1.0
+        for q in range(n):
+            p *= 0.5 * (1 + (1 - 2.0 * (i >> q & 1)) * z[q])
+        dc[i] = p
+        v += c[i] * p
+        for q in range(n):
+            x = 0.5 * (1 - 2.0 * (i >> q & 1))
+            for o in range(n):
+                if o != q:
+                    x *= 0.5 * (1 + (1 - 2.0 * (i >> o & 1)) * z[o])
+            back[q] += c[i] * x
+    for l in range(steps // m - 1, -1, -1):
+        for i in range(m - 1, -1, -1):
+            t -= 1
+            for q in range(n):
+                k, was = 2 * n * l + q, before[t, q]
+                if kind == -2:
+                    da[i, k] = -np.sin(W[rows[i], k]) * was * back[q]
+                    back[q] *= np.cos(W[rows[i], k])
+                else:
+                    da[i, k] = -(was + 1) * back[q] * np.sin(W[rows[i], k]) / 2
+                    da[i, k + n] = (1 - was) * back[q] * np.sin(W[rows[i], k + n]) / 2
+                    back[q] *= 1 - np.sin(W[rows[i], k] / 2) ** 2 - np.sin(W[rows[i], k + n] / 2) ** 2
+    return v
+
+
 @jit
 def exact_values(a, c, n, layers, kind):
     """Noise-free values of a batch. a: [angles, batch]; c: [scores, batch]."""
@@ -650,6 +716,11 @@ def evaluate(boards, W, c, n, layers, kind, shots, mode, noise, r):
     for b in range(B):
         m = features(boards[b], rows)
         for e in range(M):
+            if kind < -1:                           # the bits after the stream, written as one angle per qubit
+                z = np.empty(n)
+                remember(W[e], rows, m, n, layers, kind, z)
+                a[:n, e * B + b] = np.arccos(np.minimum(1.0, np.maximum(-1.0, z)))
+                continue
             for i in range(m):
                 w = W[e, rows[i]]
                 for k in range(A):
@@ -662,7 +733,7 @@ def evaluate(boards, W, c, n, layers, kind, shots, mode, noise, r):
         for e in range(M):
             for i in range(c.shape[1]):
                 scores[i, e * B:(e + 1) * B] = c[e, i]
-        v = exact_values(a, scores, n, layers, kind)
+        v = exact_values(a, scores, n, layers, max(kind, -1))
     else:
         v = np.empty(M * B)
         for x in range(M * B):
@@ -859,6 +930,16 @@ def _gradients(rows, y, weight, W, c, n, layers, kind, da, dc, err):
 
 
 @pjit
+def _stream_gradients(rows, y, weight, W, c, n, layers, kind, da, dc, err):
+    """The same for the models that remember in bits; da: [batch, pieces, angles]."""
+    for i in prange(len(y)):
+        err[i] = remember_gradients(W, rows[i], c, n, layers, kind, da[i], dc[i]) - y[i]
+        f = 2 * err[i] * weight[i] / len(y)
+        da[i] *= f
+        dc[i] *= f
+
+
+@pjit
 def _adam(w, g, m, v, lr, t):
     c1, c2 = 1 - 0.9 ** t, 1 - 0.999 ** t
     for i in prange(len(w)):
@@ -923,15 +1004,16 @@ class Learner:
     def fit(self, updates=400, batch=256, lr=2e-3) -> float:
         """Adam on the squared distance to the targets. Returns the mean loss."""
         A = self.W.shape[2]
-        da, dc, err = np.empty((batch, A)), np.empty((batch, self.raw.shape[2])), np.empty(batch)
+        stream = self.kind < -1
+        da, dc, err = np.empty((batch, ACTIVE, A) if stream else (batch, A)), np.empty((batch, self.raw.shape[2])), np.empty(batch)
         G, loss = np.empty((FEATURES, A)), 0.0
         for _ in range(updates):
             self.updates += 1
             for e in range(len(self.W)):
                 i = self.rng.integers(0, min(self.seen, len(self.y)), batch)
                 c = self.scores[e].astype(float)
-                _gradients(self.rows[i], self.y[i], self.copies[e, i], self.W[e], c, self.n, self.layers, self.kind, da, dc, err)
-                _scatter(G, self.rows[i], da)
+                (_stream_gradients if stream else _gradients)(self.rows[i], self.y[i], self.copies[e, i], self.W[e], c, self.n, self.layers, self.kind, da, dc, err)
+                _scatter(G, self.rows[i].reshape(-1, 1) if stream else self.rows[i], da.reshape(-1, A))
                 g = dc.sum(0, keepdims=True) * (1 - c ** 2 if self.kind < 2 else 1)
                 m, v, mr, vr = (x[e] for x in self.moments)
                 _adam(self.W[e], G, m, v, lr, self.updates)
