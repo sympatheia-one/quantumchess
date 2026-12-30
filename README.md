@@ -47,8 +47,8 @@ QiskitRuntimeService.save_account(token="<API key>", instance="<instance CRN>")
 **1. Check that the quantum effect survives.** One job per noise level, both queued together:
 
 ```bash
-quantumchess prove ibm:ibm_pittsburgh --confirm --no-wait     # submit; use a machine from your plan, or ibm:least_busy
-quantumchess prove ibm:ibm_pittsburgh --confirm --no-wait     # run again later: prints the results once they are in
+quantumchess prove ibm:least_busy --confirm --no-wait     # submit; the machine it picks is then fixed
+quantumchess prove ibm:least_busy --confirm --no-wait     # run again later: prints the results once they are in
 ```
 
 Without coherence the good move is measured 12.5 % of the time. If `interference, k=2` is not clearly above that, stop here:
