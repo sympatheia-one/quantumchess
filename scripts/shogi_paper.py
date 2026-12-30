@@ -301,8 +301,16 @@ def hardware_figure():
     for tag, group in runs.items():
         v = [x["duel"]["score"] for x in group]
         macro(f"hw{tag}Duel", f"{100 * min(v):.0f} to {pct(max(v))}")
+    e, f = load("hw_games_ibm_kingston_engine0"), load("hw_games_sim1ibm_kingston_engine0")
+    word = "zero one two three four five six seven eight nine ten".split()
+    macro("chipEngineGames", word[e["games"]]), macro("chipEngineWins", word[sum(p == 1 for p in e["points"])]), macro("chipEngineSeconds", f"{e['seconds']:.0f}")
+    macro("chipEnginePerMove", f"{e['seconds'] / e['decisions']:.1f}")
+    macro("simEngineScore", pct(f["score"])), macro("simEngineCi", f"{100 * f['ci']:.0f}")
+    game = min((g for i, (g, p) in enumerate(zip(e["moves"], e["points"])) if p == 1 and i % 2 == 0), key=len).split()
+    macro("chipGame", " ".join(f"{i // 2 + 1}.~{m}" if i % 2 == 0 else m for i, m in enumerate(game)))
+    macro("hwPredicted", f"{metered_seconds(l['circuits'] / l['updates'], l['shots'], l['copies']):.1f}"), macro("hwCharged", f"{l['seconds'] / l['updates']:.1f}")
     jobs, total = [], 0
-    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games", "hw_games_ibm_kingston"), ("Training", "hw_learn_ibm_kingston")]:
+    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games, two-ply search", "hw_games_ibm_kingston"), ("Games, Fairy-Stockfish", "hw_games_ibm_kingston_engine0"), ("Training", "hw_learn_ibm_kingston")]:
         d = load(name)
         runs = d.get("runs", [d])
         n, sec = sum(len(r["jobs"]) for r in runs), sum(r["seconds"] for r in runs)
@@ -310,7 +318,7 @@ def hardware_figure():
         copies = runs[0]["layout"][0][0][1] if "layout" in runs[0] else d["copies"]
         jobs.append(f"{label} & \\texttt{{{runs[0]['device'].split(':')[1].split('+')[0]}}} & {n} & {copies} & {circuits:,} & {sec:.0f}\\\\\n".replace("_", "\\_"))
         total += sec
-    macro("hwMinutes", f"{total / 60:.0f}")
+    macro("hwMinutes", f"{total / 60:.0f}"), macro("devSim", pct(load("device_main")["log"][-1]["greedy"]["score"]))
     (ROOT / "paper/shogi_jobs.tex").write_text("".join(jobs))
     cal = [("Heron r3, Pittsburgh snapshot", calibration("FakePittsburgh"))]
     cal += [(f"Heron r2, \\texttt{{{c}}}, ".replace("_", "\\_") + json.loads((R / f"calibration_{c}.json").read_text())["date"][:10], json.loads((R / f"calibration_{c}.json").read_text())) for c in chips]

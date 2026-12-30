@@ -1,0 +1,128 @@
+[
+ {
+  "shots": 4,
+  "itself": {
+   "score": 0.075,
+   "ci": 0.024805879510540578,
+   "games": 400,
+   "wins": 30,
+   "draws": 0,
+   "losses": 370,
+   "plies": 27.485
+  },
+  "search 2": {
+   "score": 0.38,
+   "ci": 0.0456817129108833,
+   "games": 400,
+   "wins": 152,
+   "draws": 0,
+   "losses": 248,
+   "plies": 27.5
+  }
+ },
+ {
+  "shots": 16,
+  "itself": {
+   "score": 0.225,
+   "ci": 0.03914455878423028,
+   "games": 400,
+   "wins": 90,
+   "draws": 0,
+   "losses": 310,
+   "plies": 34.39
+  },
+  "search 2": {
+   "score": 0.655,
+   "ci": 0.046803639853301875,
+   "games": 400,
+   "wins": 262,
+   "draws": 0,
+   "losses": 138,
+   "plies": 27.305
+  }
+ },
+ {
+  "shots": 64,
+  "itself": {
+   "score": 0.43,
+   "ci": 0.04450442697193732,
+   "games": 400,
+   "wins": 172,
+   "draws": 0,
+   "losses": 228,
+   "plies": 37.635
+  },
+  "search 2": {
+   "score": 0.8,
+   "ci": 0.03676025819978109,
+   "games": 400,
+   "wins": 320,
+   "draws": 0,
+   "losses": 80,
+   "plies": 25.89
+  }
+ },
+ {
+  "shots": 256,
+  "itself": {
+   "score": 0.46,
+   "ci": 0.04012477022899506,
+   "games": 400,
+   "wins": 184,
+   "draws": 0,
+   "losses": 216,
+   "plies": 38.28
+  },
+  "search 2": {
+   "score": 0.82,
+   "ci": 0.03678650615614208,
+   "games": 400,
+   "wins": 328,
+   "draws": 0,
+   "losses": 72,
+   "plies": 25.335
+  }
+ },
+ {
+  "shots": 1024,
+  "itself": {
+   "score": 0.4775,
+   "ci": 0.04127352017137238,
+   "games": 400,
+   "wins": 191,
+   "draws": 0,
+   "losses": 209,
+   "plies": 38.1425
+  },
+  "search 2": {
+   "score": 0.8525,
+   "ci": 0.03316982266576642,
+   "games": 400,
+   "wins": 341,
+   "draws": 0,
+   "losses": 59,
+   "plies": 25.9475
+  }
+ },
+ {
+  "shots": 0,
+  "itself": {
+   "score": 0.4925,
+   "ci": 0.016258883926415838,
+   "games": 400,
+   "wins": 197,
+   "draws": 0,
+   "losses": 203,
+   "plies": 36.7675
+  },
+  "search 2": {
+   "score": 0.8275,
+   "ci": 0.03649508743701234,
+   "games": 400,
+   "wins": 331,
+   "draws": 0,
+   "losses": 69,
+   "plies": 25.0675
+  }
+ }
+]

@@ -249,6 +249,9 @@ Everything above was simulated. How much of it survives contact with a Heron pro
 
 \emph{Games.} The trained player then played \hwGames{} games on the chip against the two-ply search, all at once: one job held every legal move of every running game. \hwGamesSentence{}
 
+\emph{Games against an engine.} The chip also played \chipEngineGames{} games against Fairy-Stockfish at level 0, with 256 shots per circuit. It won \chipEngineWins. Simulated with the error rates of the same machine, the player scores \simEngineScore{} $\pm$ \simEngineCi{} in 100 games, so ten games agree with the simulation and can hardly do more. An independent library replayed every move and
+confirmed every mate. The chip needed \chipEngineSeconds{} seconds of processor time for all of them, or \chipEnginePerMove{} seconds per move when ten games share a job. Appendix~\ref{app} has one of the games.
+
 \emph{Learning.} Finally the chip trained, and this time from nothing: one circuit with random angles. Each of \hwUpdates{} jobs measured the next moves of 32 games, the targets and the gradients; the laptop only added up. This took \hwLearnMinutes{} minutes of processor time and \hwLearnPositions{} positions.
 We then compared the angles before and after in exact simulation over 4000 games per opponent, so that the numbers show what was learned and not how noisy the chip is. The control repeats everything with coin flips in place of the chip. It is needed: rules alone teach something, because mates and repetitions enter the targets even if every measurement is noise. \hwLearnSentence{}
 
@@ -343,7 +346,11 @@ error rates and divides $T_1$ and $T_2$ by $k$. The studies of Section~\ref{sec:
 \setlength{\tabcolsep}{4.5pt}\begin{tabular}{llrrrr}\toprule
 Experiment & Machine & Jobs & Copies & Circuits & Seconds\\\midrule
 \rows{shogi_jobs}\bottomrule
-\end{tabular}\caption{Use of the real processor. Seconds are those charged by IBM. All job numbers are in \texttt{results/shogi\_hw\_*.json}.}\label{tab:jobs}\end{table}
+\end{tabular}\caption{Use of the real processor. Seconds are those charged by IBM. All job numbers are in \texttt{results/shogi\_hw\_*.json}. The formula of~\cite{faryad}, fitted on another machine, predicts \hwPredicted{} seconds for one training job; the average charge was \hwCharged.}\label{tab:jobs}\end{table}
+
+\paragraph{A game.} \texttt{ibm\_kingston} plays first against Fairy-Stockfish at level 0 and wins. Files run from a to e and ranks from 1 to 5 as seen by the first player; \texttt{+} is promotion and \texttt{@} a drop.
+\begin{quote}\small\ttfamily\raggedright \chipGame\end{quote}
+All games are in \texttt{results/shogi\_hw\_games\_*.json}.
 
 \paragraph{Commands.} Python 3.11 or newer; our exact package versions are in the file\linebreak \texttt{requirements-lock.txt}.
 {\small\begin{verbatim}
