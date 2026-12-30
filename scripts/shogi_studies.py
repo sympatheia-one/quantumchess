@@ -258,8 +258,8 @@ def fairy(a):
     if a.tag:                                       # the circuits that learned on a QPU, on its simulation and on coin flips
         one = Net.load(marks[0][1]).member(0)
         players = {"before": (0, *circuit_player(one))}
-        for f in sorted((ROOT / "results").glob("shogi_hw_learned_*.npz")):
-            players[f.stem[17:]] = (3840, *circuit_player(Net.load(f)))
+        for f in sorted((ROOT / "results").glob("shogi_hw_learned_*_8x8x1024x120.npz")):
+            players[f.stem[17:].removesuffix("_8x8x1024x120")] = (960, *circuit_player(Net.load(f)))
     for skill in a.skills:
         for name, (seen, who, me) in players.items():
             engine, rng, points = Fairy(skill, nodes=1000), random.Random(skill), []

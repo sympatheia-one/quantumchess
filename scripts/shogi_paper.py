@@ -1,10 +1,13 @@
 """Figures and every measured number of paper/minishogi.tex, from results/shogi_*.json.
 
     python scripts/shogi_paper.py && (cd paper && pdflatex minishogi && pdflatex minishogi)
+
+With --draft, results that do not exist yet are marked as pending instead of stopping the program.
 """
 import json
 import math
 import re
+import sys
 from pathlib import Path
 
 import matplotlib
@@ -28,7 +31,9 @@ plt.rcParams.update({"font.size": 8.5, "axes.spines.top": False, "axes.spines.ri
                      "axes.labelcolor": INK, "xtick.color": SOFT, "ytick.color": SOFT, "axes.grid": True, "grid.color": RULE,
                      "grid.linewidth": 0.6, "axes.axisbelow": True, "legend.frameon": False, "lines.linewidth": 1.8,
                      "lines.markersize": 5, "pdf.fonttype": 42, "axes.titlesize": 9, "axes.titlelocation": "left"})
-MACROS = {}
+MACROS, DRAFT = {}, "--draft" in sys.argv
+LEARN = "8x8x1024x120"                                      # games, gradients, shots, updates of the training on a QPU
+PENDING = r"\pending{}"
 load = lambda name: json.loads((R / f"shogi_{name}.json").read_text())
 
 
@@ -229,11 +234,11 @@ def stream_figure():
 def learning_figure():
     lad, mat, log = load("ladder"), load("mates"), load("priming")
     n = len(lad["positions"])
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.7), gridspec_kw=dict(wspace=0.28))
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.7), gridspec_kw=dict(wspace=0.62))
     elo = [lad["elo"][f"round {i}"] for i in range(n)]
     ax.plot(range(n), elo, marker="o", color=BLUE)
-    for i in (0, n - 1):
-        ax.annotate(f"{elo[i]:.0f}", (i, elo[i]), xytext=(0, 7), textcoords="offset points", ha="center")
+    ax.annotate(f"{elo[0]:.0f}", (0, elo[0]), xytext=(8, -4), textcoords="offset points", va="center")
+    ax.annotate(f"{elo[-1]:.0f}", (n - 1, elo[-1]), xytext=(0, 7), textcoords="offset points", ha="center")
     for name, label in (("random", "random mover"), ("greedy", "greedy for material"), ("search 2", "search, 2 plies"), ("search 3", "search, 3 plies")):
         ax.axhline(lad["elo"][name], color=SOFT, lw=1, ls="--")
         ax.text(n - 0.72, lad["elo"][name], label, va="center", color=SOFT, fontsize=7.5)
@@ -244,8 +249,8 @@ def learning_figure():
     y, w = [r["found"] for r in at], [r["won"] for r in at]
     bx.errorbar(range(n), w, [r["won_ci"] for r in at], marker="o", color=BLUE, elinewidth=1)
     bx.errorbar(range(n), y, [r["ci"] for r in at], marker="o", color=ORANGE, elinewidth=1)
-    bx.text(n - 1.1, w[-1] - 0.1, "game won", ha="right", va="top")
-    bx.text(n - 1, y[-1] + 0.09, "mates at once", ha="right", va="bottom")
+    bx.text(n - 1.1, w[-1] - 0.1, "game won", ha="right", va="top", color=INK)
+    bx.text(n - 1.9, y[-2] - 0.12, "mates at once", ha="right", va="top", color=INK)
     bx.set_xticks(range(n), [short(x) for x in lad["positions"]])
     bx.set(title="From a forced mate in three plies", xlabel="self-play positions seen", ylim=(0, 1.04))
     bx.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, 0))
@@ -283,6 +288,9 @@ def arms_figure():
     ax.legend(loc="upper left")
     names = ["ensemble 4", "ensemble 2", "circuit", "no CZ", "tanh layer", "linear", "8 qubits", "4 qubits", "2 qubits", "1 layer", "coin device", "coin labels"]
     labels = {"circuit": "circuit (6 qubits, 3 layers)", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "coin-flip device", "coin labels": "coin-flip labels"}
+    if DRAFT:
+        names = [n for n in names if n in arms]
+        macro("draftArms", ", ".join(f"{len(v)} for {k}" for k, v in arms.items()))
     for i, a in enumerate(names[::-1]):
         v = final(a)
         bx.barh(i, v.mean(), height=0.62, color=BLUE if a == "circuit" else "#a9c9ee")
@@ -292,7 +300,7 @@ def arms_figure():
     bx.set(title="Final score, all variants", xlim=(0, 1), xlabel="against the two-ply search")
     save(fig, "shogi_arms")
     say = lambda a, k="search 2": f"{pct(final(a, k).mean())}"
-    macro("armSeeds", {3: "three", 2: "two"}.get(min(map(len, arms.values())), min(map(len, arms.values()))))
+    macro("armSeeds", "up to three" if DRAFT else {3: "three", 2: "two"}[min(map(len, arms.values()))])
     macro("armCoinLabels", say("coin labels", "greedy")), macro("armCoinLabelsTwo", say("coin labels")), macro("armCoinDeviceTwo", say("coin device"))
     macro("armUntrainedTwo", pct(np.mean([log[0]["search 2"] for log in arms["circuit"]])))
     summary = {a: dict(mean=float(final(a).mean()), runs=final(a).round(3).tolist(), greedy=float(final(a, "greedy").mean())) for a in arms}
@@ -344,7 +352,7 @@ def noise_figure():
 
 def device_figure():
     main, coin = load("device_main"), load("device_coin")
-    fig, ax = plt.subplots(figsize=(4.6, 2.8))
+    fig, ax = plt.subplots(figsize=(4.4, 2.6))
     ends = []
     for d, style in ((main, "-"), (coin, "--")):
         x = [r["seconds"] / 60 for r in d["log"]]
@@ -388,26 +396,31 @@ def hardware_figure():
         macro(tag + "Rms", f"{one['rms']:.3f}"), macro(tag + "ShotNoise", f"{one['shot_noise']:.3f}"), macro(tag + "BoardCorr", f"{one['board_correlation']:.3f}")
         macro(tag + "SlopeFive", f"{d[main][-1]['slope']:.2f}"), macro(tag + "CorrFive", f"{d[main][-1]['correlation']:.2f}")
     macro("hwCircuits", len(ex)), macro("hwShots", real[main][0]["shots"])
+    word = "zero one two three four five six seven eight nine ten".split()
     g, h, c = load("hw_games_ibm_kingston"), load("hw_games_sim1ibm_kingston"), load("hw_games_coin")
     macro("hwGames", g["games"]), macro("hwDecisions", g["decisions"]), macro("hwBoards", f"{g['boards']:,}".replace(",", "{,}")), macro("hwGameMinutes", f"{g['seconds'] / 60:.1f}")
     for tag, d in (("hwReal", g), ("hwSim", h), ("hwCoin", c)):
         macro(tag + "Score", pct(d["score"])), macro(tag + "ScoreCi", f"{100 * d['ci']:.0f}"), macro(tag + "Same", pct(d["same_move"])), macro(tag + "Regret", f"{d['regret']:.3f}")
-    l = load("hw_learn_ibm_kingston")
-    runs = {tag: [load(f.stem[6:]) for f in sorted(R.glob(f"shogi_hw_learn_{pat}*.json"))] for tag, pat in (("Sim", "sim1ibm_kingston"), ("Coin", "coin"))}
-    macro("hwUpdates", l["updates"]), macro("hwLearnMinutes", f"{l['seconds'] / 60:.1f}"), macro("hwLearnPositions", f"{l['positions']:,}".replace(",", "{,}"))
-    macro("hwSimSeeds", len(runs["Sim"])), macro("hwCoinSeeds", len(runs["Coin"]))
+    learnt = (R / f"shogi_hw_learn_ibm_kingston_{LEARN}.json").exists()
+    assert learnt or DRAFT, "the training on the QPU is missing"
+    runs = {tag: [load(f.stem[6:]) for f in sorted(R.glob(f"shogi_hw_learn_{pat}*{LEARN}.json"))] for tag, pat in (("Sim", "sim1ibm_kingston"), ("Coin", "coin"))}
+    l, now = load(f"hw_learn_ibm_kingston_{LEARN}") if learnt else runs["Sim"][0], (lambda x: x if learnt else PENDING)
+    macro("hwUpdates", l["updates"]), macro("hwLearnMinutes", now(f"{l['seconds'] / 60:.0f}")), macro("hwLearnPositions", f"{l['positions']:,}".replace(",", "{,}"))
+    macro("hwSimSeeds", word[len(runs["Sim"])]), macro("hwCoinSeeds", word[len(runs["Coin"])]), macro("hwLearnShots", l["shots"])
     for key, k in (("Random", "random"), ("Greedy", "greedy")):
-        macro(f"hwBefore{key}", pct(l["before"][k]["score"])), macro(f"hwAfter{key}", pct(l["after"][k]["score"]))
+        macro(f"hwBefore{key}", pct(l["before"][k]["score"])), macro(f"hwAfter{key}", now(pct(l["after"][k]["score"])))
         for tag, group in runs.items():
             v = [x["after"][k]["score"] for x in group]
             macro(f"hw{tag}{key}", f"{100 * min(v):.0f} to {pct(max(v))}")
-            print("chip training", tag, k, sorted(round(x, 3) for x in v), "chip", l["after"][k]["score"], "before", l["before"][k]["score"])
-    macro("hwDuel", pct(l["duel"]["score"]))
+            print("QPU training", tag, k, sorted(round(x, 3) for x in v), "before", l["before"][k]["score"], "QPU", now(l["after"][k]["score"]))
+    macro("hwDuel", now(pct(l["duel"]["score"])))
     for tag, group in runs.items():
         v = [x["duel"]["score"] for x in group]
         macro(f"hw{tag}Duel", f"{100 * min(v):.0f} to {pct(max(v))}")
+    for tag, size in (("Many", "32x32x64x360"), ("Few", "32x32x1024x9")):
+        v = [json.loads(f.read_text())["after"]["greedy"]["score"] for f in R.glob(f"shogi_hw_learn_sim1ibm_kingston*{size}.json")]
+        macro(f"design{tag}", f"{100 * min(v):.0f} to {pct(max(v))}")
     e, f = load("hw_games_ibm_kingston_engine0"), load("hw_games_sim1ibm_kingston_engine0")
-    word = "zero one two three four five six seven eight nine ten".split()
     macro("chipEngineGames", word[e["games"]]), macro("chipEngineWins", word[sum(p == 1 for p in e["points"])]), macro("chipEngineSeconds", f"{e['seconds']:.0f}")
     macro("chipEnginePerMove", f"{e['seconds'] / e['decisions']:.1f}")
     macro("simEngineScore", pct(f["score"])), macro("simEngineCi", f"{100 * f['ci']:.0f}")
@@ -419,9 +432,12 @@ def hardware_figure():
         macro("look" + name, pct(load(f"hw_games_sim1ibm_kingston_engine{level}_replies4")["score"]))
         if level >= 5:
             macro("one" + name, pct(load(f"hw_games_sim1ibm_kingston_engine{level}")["score"]))
-    macro("hwPredicted", f"{metered_seconds(l['circuits'] / l['updates'], l['shots'], l['copies']):.1f}"), macro("hwCharged", f"{l['seconds'] / l['updates']:.1f}")
+    macro("hwPredicted", f"{metered_seconds(l['circuits'] / l['updates'], l['shots'], l['copies']):.1f}"), macro("hwCharged", now(f"{l['seconds'] / l['updates']:.1f}"))
     jobs, total = [], 0
-    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games, two-ply search", "hw_games_ibm_kingston"), ("Games, Fairy-Stockfish level 0", "hw_games_ibm_kingston_engine0"), ("Games, Fairy-Stockfish level 10", "hw_games_ibm_kingston_engine10_replies4"), ("Training", "hw_learn_ibm_kingston")]:
+    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games, two-ply search", "hw_games_ibm_kingston"), ("Games, Fairy-Stockfish level 0", "hw_games_ibm_kingston_engine0"), ("Games, Fairy-Stockfish level 10", "hw_games_ibm_kingston_engine10_replies4"), ("Training", f"hw_learn_ibm_kingston_{LEARN}")]:
+        if DRAFT and not (R / f"shogi_{name}.json").exists():
+            jobs.append(f"{label} & \\texttt{{ibm\\_kingston}} & \\multicolumn{{4}}{{c}}{{{PENDING}}}\\\\\n")
+            continue
         d = load(name)
         runs = d.get("runs", [d])
         n, sec = sum(len(r["jobs"]) for r in runs), sum(r["seconds"] for r in runs)
@@ -451,10 +467,14 @@ def engine_table():
     macro("engineLowBefore", pct(at["untrained", -20]["score"])), macro("engineLowAfter", pct(at["trained", -20]["score"]))
     macro("engineZeroBefore", pct(at["untrained", 0]["score"])), macro("engineZeroAfter", pct(at["trained", 0]["score"]))
     macro("engineTopAfter", pct(at["trained", 20]["score"]))
-    chip = {r["player"]: r for r in load("fairy_chip") if r["skill"] == -20}
-    macro("engineChipBefore", pct(chip["before"]["score"])), macro("engineChipAfter", pct(chip["ibm_kingston"]["score"]))
+    if DRAFT and not (R / "shogi_fairy_chip.json").exists():
+        for name in ("ChipBefore", "ChipAfter", "Sim", "Coin"):
+            macro("engine" + name, PENDING)
+        return
+    learned = {r["player"]: r for r in load("fairy_chip") if r["skill"] == -20}
+    macro("engineChipBefore", pct(learned["before"]["score"])), macro("engineChipAfter", pct(learned["ibm_kingston"]["score"]) if "ibm_kingston" in learned else PENDING)
     for tag, start in (("Sim", "sim1ibm_kingston"), ("Coin", "coin")):
-        v = [r["score"] for n, r in chip.items() if n.startswith(start)]
+        v = [r["score"] for n, r in learned.items() if n.startswith(start)]
         macro(f"engine{tag}", f"{100 * min(v):.0f} to {pct(max(v))}")
 
 
@@ -474,10 +494,43 @@ def rest():
     macro("moveSeconds", f"{s:.1f}"), macro("gameMinutes", f"{30 * s / 60:.1f}"), macro("shotCost", f"{256 * 0.27 / 19:.1f}")
 
 
+def sentences():
+    """Statements that lean on several numbers. The assertions hold each of them to the data."""
+    at = lambda name, key: {r[key]: r for r in load(name)}
+    s = lambda r, k="search 2": r[k]["score"]
+    n, k = at("noise", "noise"), at("shots", "shots")
+    assert s(n[1]) > .75 and s(n[10]) > .75 and s(n[100]) < .1
+    macro("noiseSentence", f"Between no noise and ten times the noise of a Heron the score against the two-ply search moves only from {pct(s(n[0]))} to {pct(s(n[10]))}, within the error bars of single matches. "
+          f"At thirty times it is {pct(s(n[30]))}, and at a hundred times the player falls to {pct(s(n[100]))}, no better than with coin flips.")
+    assert abs(s(k[64]) - s(k[1024])) < .08
+    macro("shotsSentence", f"The right panel shows that few shots suffice for play. With 4 per circuit the player scores {pct(s(k[4]))} against the search, with 64 it scores {pct(s(k[64]))}, and with 1024 {pct(s(k[1024]))}.")
+    r = load("replies")
+    macro("replySentence", f"In simulation this second look pays: the two-ply player takes {pct(r['one ply']['score'])} of the points from the one-ply player, and {pct(r['search 3']['score'])} from the three-ply search.")
+    o = [x["score"] for x in load("openings")]
+    macro("openingsSentence", f"Strength depends somewhat on how a game begins: against the two-ply search the player scores between {pct(min(o))} and {pct(max(o))} when games start after 0 to 12 random plies.")
+    macro("fairySentence", f"At full strength the engine wins most games, and the trained circuit still takes {MACROS['engineTopAfter']} of the points.")
+    macro("trainMinutes", 35)
+    M = MACROS
+    macro("hwValuesSentence", f"With {M['hwShots']} shots per circuit the measured values follow the exact ones with correlation {M['hwRealCorr']} and slope {M['hwRealSlope']}. The typical error is {M['hwRealRms']}. Shot noise explains {M['hwRealShotNoise']} of it; "
+          f"the rest is the machine. The simulator predicts {M['hwSimRms']}, so the real QPU is somewhat worse than its calibration suggests. With every CZ replaced by five the slope drops to {M['hwRealSlopeFive']}, simulated {M['hwSimSlopeFive']}.")
+    macro("hwGamesSentence", f"It scored {M['hwRealScore']} $\\pm$ {M['hwRealScoreCi']}, and the simulated player {M['hwSimScore']} $\\pm$ {M['hwSimScoreCi']}. In {M['hwRealSame']} of {M['hwDecisions']} decisions the QPU chose the same move as exact arithmetic, and where it did not, it gave away little.")
+    if MACROS["hwDuel"] == PENDING:
+        macro("hwLearnSentence", PENDING)
+    arms = {}
+    for line in (R / "shogi_arms.jsonl").read_text().splitlines():
+        x = json.loads(line)
+        arms.setdefault(x["arm"], []).append(x["log"][-1]["search 2"])
+    say = lambda a: (pct(np.mean(arms[a])) + (f" ({', '.join(f'{100 * v:.0f}' for v in arms[a])})" if len(arms[a]) > 1 else "")) if a in arms else PENDING
+    macro("entangleSentence", f"The circuit scores {say('circuit')}, and the same circuit without CZ gates {say('no CZ')}. A classical network with one tanh layer and the same table scores {say('tanh layer')}, and a purely linear function of the table {say('linear')}. "
+          "So the circuit is not better than these classical stand-ins; the skill is in the table and in how it is trained.")
+    macro("sizeSentence", f"Two qubits score {say('2 qubits')}, four {say('4 qubits')} and eight {say('8 qubits')}; one layer instead of three scores {say('1 layer')}. Bigger circuits do not play better here.")
+    macro("ensembleSentence", f"Two circuits that vote score {say('ensemble 2')} and four score {say('ensemble 4')}.")
+    macro("draftNote", r"\par\smallskip{\small\color{red}Draft of 30 December 2026. Results marked \pending{} are still being measured, and Section~\ref{sec:arms} rests on one or two of three planned runs.}" if DRAFT else "")
+
+
 if __name__ == "__main__":
     circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
-    for name, text in json.loads((ROOT / "paper/minishogi_sentences.json").read_text()).items():
-        macro(name, text)
+    sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))
     print(len(MACROS), "numbers; unused:", sorted(set(MACROS) - used))

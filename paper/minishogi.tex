@@ -6,11 +6,12 @@
 \newtheorem{theorem}{Theorem}\newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{lemma}[theorem]{Lemma}\newtheorem{corollary}[theorem]{Corollary}
 \newcommand{\ket}[1]{|#1\rangle}\newcommand{\bra}[1]{\langle#1|}\newcommand{\E}{\mathbb{E}}
+\newcommand{\pending}{\textcolor{red}{[pending]}}
 \graphicspath{{figures/}}\input{shogi_numbers}
 \makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
 \title{How to teach minishogi\\to a noisy quantum computer}
 \author{Stefan Grossmann}\date{December 2026}
-\begin{document}\maketitle
+\begin{document}\maketitle\draftNote{}
 \begin{abstract}\noindent
 Minishogi is sh\=ogi, or Japanese chess, on a $5\times5$ board: a real game, yet small enough for a 156-qubit QPU. We give a reversible circuit for its complete rules with \orQubits{} qubits, and a player that evaluates positions with
 six-qubit circuits, one per legal move. Each of the twelve pieces turns every qubit by a learned angle. These turns add up, so a board is a stream of small rotations, and so is everything the player has ever learned:
@@ -18,7 +19,7 @@ we prove that the circuit after training equals the untrained circuit followed b
 Over \nPositions{} positions its rating rises by \eloGain{} Elo. Against a two-ply material search it goes from \sTwoStart{} of the points to \sTwoEnd, and it learns to win \wonEnd{} of the games in which it has a forced mate in three plies, up from \wonStart, although it looks only one move
 ahead. With simulated IBM Heron noise and 256 shots per circuit it keeps \noiseOneShare{} of its points against that search. Training can continue on the QPU with one job per update; in simulation, 180 minutes of processor time take a lightly trained
 player from \devStart{} to \devEnd{} against a greedy opponent. A classical layer of the same size learns equally well, and six qubits are easy to simulate, so none of this is a speed-up.
-On a real 156-qubit Heron processor the trained player picks the same move as an exact simulation in \hwRealSame{} of \hwDecisions{} decisions, and a circuit that starts from random angles and learns only from \hwUpdates{} jobs on the QPU rises from \hwBeforeRandom{} to \hwAfterRandom{} against a random mover. You can play against it.
+On a real 156-qubit Heron processor the trained player picks the same move as an exact simulation in \hwRealSame{} of \hwDecisions{} decisions, and a circuit that starts from random angles and learns only from \hwUpdates{} jobs on the QPU goes from \hwBeforeRandom{} to \hwAfterRandom{} against a random mover. You can play against it.
 \end{abstract}
 
 \section*{Preface}
@@ -233,7 +234,7 @@ second half has expectation $-V(s\cdot a)\le\max_{a'}-V(s\cdot a')$.
 
 The last point matters. Picking the largest of 35 noisy numbers and believing it is a reliable way to fool oneself.
 
-\begin{figure}[t]\centering\includegraphics[width=.66\linewidth]{shogi_device}
+\begin{figure}[t]\centering\includegraphics[width=.95\linewidth]{shogi_device}
 \caption{Training on a simulated Heron QPU, one job per update, starting from the snapshot at \devFrom{} positions. Strength is measured without noise after every hundred jobs. In the control run the QPU returns coin flips and everything else is unchanged.}\label{fig:device}\end{figure}
 
 With 19 copies of the circuit side by side, which is what our packing achieves on the \texttt{ibm\_pittsburgh} layout (20 would be the most without its worst couplers), 64 shots, and the pricing of~\cite{faryad}, an update costs about \devPerUpdate{} seconds. The allowance of 180 minutes buys \devUpdates{} of them. Figure~\ref{fig:device} shows what
@@ -255,7 +256,7 @@ confirmed every mate. The QPU needed \chipEngineSeconds{} seconds of processor t
 \emph{A stronger engine.} At level 0 the engine already beats our two-ply search most of the time. We then moved it up to level 10 of 20 and let the QPU think twice: a second job measures every answer to the best four moves, and a move is worth what its best answer leaves. Simulated with 40 games per level, this player scores \lookZero{} at level 0, \lookThree{} at level 3, \lookFive{} at level 5,
 \lookTen{} at level 10 and \lookTwenty{} at level 20, the engine's full strength at 1000 nodes per move. With one look the scores at levels 5, 10 and 20 are \oneFive, \oneTen{} and \oneTwenty{} in 100 games. On the QPU it won \chipTenWins{} of \chipTenGames{} games at level 10, one by mate and one because the engine repeated a position for the fourth time. That is where the simulation puts it, and it is a clear defeat. The match took \chipTenSeconds{} seconds.
 
-\emph{Learning.} Finally the QPU trained, and this time from nothing: one circuit with random angles. Each of \hwUpdates{} jobs measured the next moves of 32 games, the targets and the gradients; the laptop only added up. This took \hwLearnMinutes{} minutes of processor time and \hwLearnPositions{} positions.
+\emph{Learning.} Finally the QPU trained, and this time from nothing: one circuit with random angles. Each of \hwUpdates{} jobs measured the next moves of 8 games, the targets, and the gradients at 8 earlier positions, with \hwLearnShots{} shots per circuit; the laptop only added up. This took \hwLearnMinutes{} minutes of processor time and \hwLearnPositions{} positions.
 We then compared the angles before and after in exact simulation over 4000 games per opponent, so that the numbers show what was learned and not how noisy the QPU is. The control repeats everything with coin flips in place of the QPU. It is needed: rules alone teach something, because mates and repetitions enter the targets even if every measurement is noise. \hwLearnSentence{}
 
 \begin{table}[h]\centering\small
@@ -357,7 +358,10 @@ error rates and divides $T_1$ and $T_2$ by $k$. The studies of Section~\ref{sec:
 \rows{shogi_calibration}\bottomrule
 \end{tabular}\caption{Calibration medians.}\label{tab:cal}\end{table}
 
-\paragraph{Jobs.} Each experiment uses SamplerV2 in job mode with one parametrised circuit that holds as many disjoint copies as fit, chosen by calibrated error, and one row of parameters per repetition. There was no session. Two settings of the service act on single shots and were on: XY4 dynamical decoupling, and twirling of gates and measurements. We used no error mitigation, that is, no post-processing of the counts, and no data from finished experiments were discarded. A first training run on \texttt{ibm\_fez} was given up after nine jobs, when the machine became busy, and restarted on \texttt{ibm\_kingston}. Table~\ref{tab:jobs} lists the jobs.
+\paragraph{Training on the QPU.} The run of Section~\ref{sec:real} uses one circuit from random angles, 8 games side by side, 8 gradients per update and \hwLearnShots{} shots per circuit. The rest is as in the right column of Table~\ref{tab:hyper}. We chose this by simulation, where it separates learning from coin flips in every run. It is not the fastest design. With 32 games, 32 gradients and 64 shots
+for 360 updates, at similar cost, simulated runs reach \designMany{} against the greedy player; with 1024 shots and the same circuits, but only the 9 updates that fit into a quarter of that time, they end at \designFew, below the \hwBeforeGreedy{} they start from. Early on, many rough corrections beat a few precise ones.
+
+\paragraph{Jobs.} Each experiment uses SamplerV2 in job mode with one parametrised circuit that holds as many disjoint copies as fit, chosen by calibrated error, and one row of parameters per repetition. There was no session. Two settings of the service act on single shots and were on: XY4 dynamical decoupling, and twirling of gates and measurements. We used no error mitigation, that is, no post-processing of the counts. Three earlier training runs do not appear in the tables. One on \texttt{ibm\_fez} was given up after nine jobs, when the machine became busy. One of 120 updates on \texttt{ibm\_kingston} asked for 32 shots; the service rounds twirled jobs up to 64, our program did not notice and assigned bits to the wrong circuits, so the run is void. The program now checks the shape of every result. A third, with 64 shots, was stopped after 60 updates in favour of the present design. Table~\ref{tab:jobs} lists the jobs.
 
 \begin{table}[h]\centering\small
 \setlength{\tabcolsep}{4.5pt}\begin{tabular}{llrrrr}\toprule

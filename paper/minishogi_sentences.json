@@ -1,6 +1,0 @@
-{
- "shotsSentence": "The right panel shows that few shots suffice. With 4 per circuit the player scores 38\\% against the search, with 64 it scores 80\\%, and beyond that the curve is flat.",
- "replySentence": "In simulation this second look pays: the two-ply player takes 72\\% of the points from the one-ply player, and 73\\% from the three-ply search.",
- "openingsSentence": "Strength depends somewhat on how a game begins: against the two-ply search the player scores between 76\\% and 94\\% when games start after 0 to 12 random plies.",
- "fairySentence": "At full strength the engine wins most games, and the trained circuit still takes 9\\% of the points."
-}
