@@ -20,7 +20,8 @@ pytest
 
 ## Minishogi
 
-Open [`docs/shogi/index.html`](docs/shogi/index.html) to play in the browser, or:
+To play in the browser, open [`docs/shogi/index.html`](docs/shogi/index.html). It needs only the three files in `docs/shogi`, so you can copy that
+folder anywhere; no server, Python or internet connection. In the terminal:
 
 ```bash
 quantumshogi play                                  # you against the trained circuit at Heron noise

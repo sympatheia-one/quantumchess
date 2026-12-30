@@ -1,0 +1,434 @@
+[
+ {
+  "skill": -20,
+  "player": "random mover",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.05,
+  "ci": 0.03429285639896449
+ },
+ {
+  "skill": -20,
+  "player": "search 2",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.99,
+  "ci": 0.019599999999999996
+ },
+ {
+  "skill": -20,
+  "player": "untrained",
+  "positions": 0,
+  "plies": 1,
+  "games": 100,
+  "score": 0.17,
+  "ci": 0.06631922798103125
+ },
+ {
+  "skill": -20,
+  "player": "early",
+  "positions": 25600,
+  "plies": 1,
+  "games": 100,
+  "score": 0.78,
+  "ci": 0.07998399839967991
+ },
+ {
+  "skill": -20,
+  "player": "half-way",
+  "positions": 320000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.98,
+  "ci": 0.027434285119171595
+ },
+ {
+  "skill": -20,
+  "player": "trained",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": -20,
+  "player": "trained, Heron noise",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": -20,
+  "player": "trained, two plies",
+  "positions": 5120000,
+  "plies": 2,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": -10,
+  "player": "random mover",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.07,
+  "ci": 0.04209322985944414
+ },
+ {
+  "skill": -10,
+  "player": "search 2",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": -10,
+  "player": "untrained",
+  "positions": 0,
+  "plies": 1,
+  "games": 100,
+  "score": 0.19,
+  "ci": 0.07864960266905358
+ },
+ {
+  "skill": -10,
+  "player": "early",
+  "positions": 25600,
+  "plies": 1,
+  "games": 100,
+  "score": 0.75,
+  "ci": 0.09391485505499117
+ },
+ {
+  "skill": -10,
+  "player": "half-way",
+  "positions": 320000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.99,
+  "ci": 0.0196
+ },
+ {
+  "skill": -10,
+  "player": "trained",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": -10,
+  "player": "trained, Heron noise",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": -10,
+  "player": "trained, two plies",
+  "positions": 5120000,
+  "plies": 2,
+  "games": 100,
+  "score": 1.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 0,
+  "player": "random mover",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 0,
+  "player": "search 2",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.12,
+  "ci": 0.05979163821137534
+ },
+ {
+  "skill": 0,
+  "player": "untrained",
+  "positions": 0,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 0,
+  "player": "early",
+  "positions": 25600,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 0,
+  "player": "half-way",
+  "positions": 320000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.04,
+  "ci": 0.0379810479055015
+ },
+ {
+  "skill": 0,
+  "player": "trained",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.52,
+  "ci": 0.09269649400058236
+ },
+ {
+  "skill": 0,
+  "player": "trained, Heron noise",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.57,
+  "ci": 0.09290769612900752
+ },
+ {
+  "skill": 0,
+  "player": "trained, two plies",
+  "positions": 5120000,
+  "plies": 2,
+  "games": 100,
+  "score": 0.62,
+  "ci": 0.0952
+ },
+ {
+  "skill": 5,
+  "player": "random mover",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 5,
+  "player": "search 2",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.03,
+  "ci": 0.03324815784370617
+ },
+ {
+  "skill": 5,
+  "player": "untrained",
+  "positions": 0,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 5,
+  "player": "early",
+  "positions": 25600,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 5,
+  "player": "half-way",
+  "positions": 320000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.02,
+  "ci": 0.027434285119171595
+ },
+ {
+  "skill": 5,
+  "player": "trained",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.2,
+  "ci": 0.07919595949289333
+ },
+ {
+  "skill": 5,
+  "player": "trained, Heron noise",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.16,
+  "ci": 0.07105603422651731
+ },
+ {
+  "skill": 5,
+  "player": "trained, two plies",
+  "positions": 5120000,
+  "plies": 2,
+  "games": 100,
+  "score": 0.27,
+  "ci": 0.07518404085974628
+ },
+ {
+  "skill": 10,
+  "player": "random mover",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 10,
+  "player": "search 2",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.05,
+  "ci": 0.041999999999999996
+ },
+ {
+  "skill": 10,
+  "player": "untrained",
+  "positions": 0,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 10,
+  "player": "early",
+  "positions": 25600,
+  "plies": 1,
+  "games": 100,
+  "score": 0.01,
+  "ci": 0.0196
+ },
+ {
+  "skill": 10,
+  "player": "half-way",
+  "positions": 320000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.01,
+  "ci": 0.019599999999999996
+ },
+ {
+  "skill": 10,
+  "player": "trained",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.125,
+  "ci": 0.063
+ },
+ {
+  "skill": 10,
+  "player": "trained, Heron noise",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.16,
+  "ci": 0.07105603422651731
+ },
+ {
+  "skill": 10,
+  "player": "trained, two plies",
+  "positions": 5120000,
+  "plies": 2,
+  "games": 100,
+  "score": 0.29,
+  "ci": 0.07455575095188834
+ },
+ {
+  "skill": 20,
+  "player": "random mover",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 20,
+  "player": "search 2",
+  "positions": 0,
+  "plies": 0,
+  "games": 100,
+  "score": 0.02,
+  "ci": 0.027434285119171595
+ },
+ {
+  "skill": 20,
+  "player": "untrained",
+  "positions": 0,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 20,
+  "player": "early",
+  "positions": 25600,
+  "plies": 1,
+  "games": 100,
+  "score": 0.0,
+  "ci": 0.0
+ },
+ {
+  "skill": 20,
+  "player": "half-way",
+  "positions": 320000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.03,
+  "ci": 0.03324815784370617
+ },
+ {
+  "skill": 20,
+  "player": "trained",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.09,
+  "ci": 0.05378624359443593
+ },
+ {
+  "skill": 20,
+  "player": "trained, Heron noise",
+  "positions": 5120000,
+  "plies": 1,
+  "games": 100,
+  "score": 0.05,
+  "ci": 0.041999999999999996
+ },
+ {
+  "skill": 20,
+  "player": "trained, two plies",
+  "positions": 5120000,
+  "plies": 2,
+  "games": 100,
+  "score": 0.18,
+  "ci": 0.0672
+ }
+]

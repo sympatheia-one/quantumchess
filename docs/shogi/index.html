@@ -13,7 +13,7 @@ h1{font-size:clamp(32px,4.4vw,48px)}h2{font-size:clamp(25px,3vw,36px)}h3{font-si
 p{max-width:66ch;margin:10px 0}.soft{color:var(--soft)}a{color:var(--wood)}
 section{padding:clamp(20px,3.4vw,48px) max(4vw,16px)}section>*{max-width:1180px;margin-inline:auto}.deep{background:var(--deep)}
 .two{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:clamp(20px,3.6vw,52px);align-items:start}
-#board{width:100%;max-height:92vh;display:block;touch-action:manipulation}
+#stage{position:relative}#board{width:100%;max-height:max(420px,calc(100vh - 190px));display:block;touch-action:manipulation}
 #board [data-s]{cursor:pointer;outline:none}#board text{font-family:"Shippori Mincho B1","Hiragino Mincho ProN","Noto Serif CJK JP",serif;font-weight:800;user-select:none}
 #board .sm{font-family:"Zen Kaku Gothic New",system-ui,sans-serif;font-weight:700}
 label,legend{font-size:15px;color:var(--soft);display:block;padding:0;margin:0 0 5px}fieldset{border:0;padding:0;margin:14px 0 0}
@@ -21,7 +21,7 @@ label,legend{font-size:15px;color:var(--soft);display:block;padding:0;margin:0 0
 button{font:500 15px "Zen Kaku Gothic New",system-ui,sans-serif;min-height:44px;min-width:44px;padding:7px 13px;border:1px solid var(--rule);border-radius:6px;background:transparent;color:var(--ink);cursor:pointer}
 button[aria-pressed=true]{background:var(--wood);border-color:var(--wood);color:#24110a;font-weight:700}button:disabled{opacity:.45;cursor:default}
 button:focus-visible,#board [data-s]:focus-visible>rect{outline:3px solid var(--red);outline-offset:2px;stroke:var(--red);stroke-width:4}
-#say{font-size:19px;font-weight:500;margin:18px 0 8px;min-height:3em}
+#say{font-size:19px;font-weight:700;margin:0 0 6px;min-height:1.6em;text-align:center;max-width:none}#game .seg{justify-content:center;margin-top:10px}
 .row{display:grid;grid-template-columns:62px minmax(0,1fr) 104px;gap:10px;align-items:center;width:100%;min-height:34px;padding:2px 6px;border:0;text-align:left;font-variant-numeric:tabular-nums}
 .row[aria-pressed=true]{background:#442323;color:var(--ink);font-weight:500}.row span:last-child{color:var(--soft);text-align:right}
 .track{position:relative;height:14px;background:var(--rule);border-radius:0 4px 4px 0}.track i{position:absolute;inset:0 auto 0 0;background:var(--bar);border-radius:0 4px 4px 0}
@@ -30,18 +30,19 @@ button:focus-visible,#board [data-s]:focus-visible>rect{outline:3px solid var(--
 svg{display:block;width:100%}.key{display:flex;flex-wrap:wrap;gap:4px 18px;color:var(--soft);font-size:15px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:15px}td,th{padding:6px 14px 6px 0;text-align:right;border-bottom:1px solid var(--rule)}td:first-child,th:first-child,.words td,.words th{text-align:left}
 summary{cursor:pointer;min-height:44px;padding-top:10px}
-#ask{display:flex;gap:8px;align-items:center;flex-wrap:wrap;min-height:44px}#ask[hidden]{display:none}
+#ask{position:absolute;top:49%;left:50%;transform:translate(-50%,-50%);width:min(86%,340px);background:var(--deep);border:2px solid var(--wood);border-radius:10px;padding:16px;text-align:center;box-shadow:0 10px 34px #000a}#ask[hidden]{display:none}
+#ask p{margin:0 0 12px;font-size:16px}#ask p b{display:block;font:800 26px/1.2 "Shippori Mincho B1",Georgia,serif}#ask .seg{margin:0}#ask .main{background:var(--wood);border-color:var(--wood);color:#24110a;font-weight:700}
 .tip{position:fixed;pointer-events:none;background:var(--ink);color:#24110a;padding:6px 10px;border-radius:6px;font-size:14px;line-height:1.4;white-space:pre-line;z-index:9}
-@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}#say{font-size:18px}.row{grid-template-columns:54px minmax(0,1fr) 96px}}
+@media(max-width:760px){.two{grid-template-columns:minmax(0,1fr)}#say{font-size:17px}.row{grid-template-columns:54px minmax(0,1fr) 96px}}
 </style></head><body>
 <section><div class="two">
-<svg id="board" viewBox="0 0 500 660" role="group" aria-label="Minishogi board"></svg>
+<div id="game"><p id="say" aria-live="polite"></p>
+<div id="stage"><svg id="board" viewBox="0 0 500 660" role="group" aria-label="Minishogi board"></svg><div id="ask" role="dialog" aria-label="Question about the game" hidden></div></div>
+<div class="seg"><button id="new">New game</button><button id="swap">New game, it starts</button><button id="undo">Take back</button><button id="watch">Let it play itself</button></div></div>
 <div><h1>Play quantum minishogi</h1>
 <p class="soft">Each of its moves is chosen by measuring one small quantum circuit per legal move. It learned by playing itself. The circuits are simulated here in your browser, with the error rates of an IBM Heron chip.</p>
 <fieldset><legend>Its training, in self-play positions</legend><div class="seg" id="round"></div></fieldset>
 <fieldset><legend>The chip</legend><div class="seg" id="noise"></div></fieldset>
-<p id="say" aria-live="polite"></p><div id="ask" hidden></div>
-<div class="seg"><button id="new">New game</button><button id="swap">New game, it starts</button><button id="undo">Take back</button><button id="watch">Let it play itself</button></div>
 <h3 id="mt">Measured value of its moves</h3><div id="moves"></div></div>
 </div></section>
 
@@ -84,8 +85,8 @@ function draw(){const p=now(),bottom=st.human,turned=p.side!==bottom,view=turned
  const goals=new Set(L.filter(m=>m.from===from).map(m=>m.to)),movable=new Set(L.map(m=>m.from));
  let o=`<rect x="6" y="${Y-24}" width="488" height="488" rx="6" fill="var(--line)"/><rect x="6" y="${Y-30}" width="488" height="488" rx="6" fill="var(--wood)"/>`;
  for(let i=1;i<6;i++)o+=`<path d="M8 ${Y+i*78-20}q120 ${10-i*4} 240 0t244 0" stroke="#cf9c4b" fill="none" stroke-width="2" opacity=".55"/>`;
- for(let r=4;r>=0;r--)for(let f=0;f<5;f++){const s=5*r+f,x=X+f*U,y=Y+(4-r)*U-4,c=view[s],g=goals.has(s),hot=last&&(s===last.to||s===last.from),name=S.square({side:bottom},s);
-  o+=`<g data-s="${s}" ${mine&&(g||movable.has(s))?'tabindex="0" role="button"':''} aria-label="${name}${c?' '+(c>10?'its ':'your ')+NAME[c>10?c-10:c]:' empty'}"><rect x="${x}" y="${y}" width="${U}" height="${U}" fill="${from===s?'var(--pick)':hot?'#f3cf86':'transparent'}" stroke="var(--line)" stroke-width="2"/>${c?koma(c,x+U/2,y+U/2,74,{flip:false}):''}${g?`<circle cx="${x+U/2}" cy="${y+U/2}" r="${c?42:13}" fill="${c?'none':'#c32a12'}" stroke="#c32a12" stroke-width="${c?5:0}"/>`:''}</g>`}
+ for(let r=4;r>=0;r--)for(let f=0;f<5;f++){const s=5*r+f,x=X+f*U,y=Y+(4-r)*U-4,c=view[s],g=goals.has(s),danger=S.inCheck(p)&&c===(turned?16:6),hot=last&&(s===last.to||s===last.from),name=S.square({side:bottom},s);
+  o+=`<g data-s="${s}" ${mine&&(g||movable.has(s))?'tabindex="0" role="button"':''} aria-label="${name}${c?' '+(c>10?'its ':'your ')+NAME[c>10?c-10:c]:' empty'}"><rect x="${x}" y="${y}" width="${U}" height="${U}" fill="${from===s?'var(--pick)':danger?'#ee8a6c':hot?'#f3cf86':'transparent'}" stroke="var(--line)" stroke-width="2"/>${c?koma(c,x+U/2,y+U/2,74,{flip:false}):''}${g?`<circle cx="${x+U/2}" cy="${y+U/2}" r="${c?42:13}" fill="${c?'none':'#c32a12'}" stroke="#c32a12" stroke-width="${c?5:0}"/>`:''}</g>`}
  for(let f=0;f<5;f++)o+=`<text class="sm" x="${X+f*U+U/2}" y="${Y+5*U+13}" font-size="15" text-anchor="middle" fill="var(--line)">${'abcde'[bottom?4-f:f]}</text>`;
  for(let r=0;r<5;r++)o+=`<text class="sm" x="${X+5*U+13}" y="${Y+(4-r)*U+U/2+2}" font-size="15" text-anchor="middle" fill="var(--line)">${bottom?5-r:r+1}</text>`;
  [[1,40,'It holds'],[0,614,'You hold']].forEach(([w,y,t])=>{let x=130;o+=`<text class="sm" x="16" y="${y+6}" font-size="17" fill="var(--soft)">${t}</text>`;let any=0;hands[w].forEach((n,i)=>{if(!n)return;any=1;const q=25+i,on=w===0&&mine&&movable.has(q);
@@ -93,7 +94,11 @@ function draw(){const p=now(),bottom=st.human,turned=p.side!==bottom,view=turned
  $('board').innerHTML=o;$('undo').disabled=busy||auto||!st.moves.length;$('watch').textContent=auto?'Stop':'Let it play itself'}
 
 function say(t){$('say').textContent=t}
-function status(){const e=outcome();if(e){const you=e.winner===st.human;say((auto||st.watched?(e.winner?'The second player':'The first player')+' wins':you?'You win':'It wins')+(e.rep?' by the repetition rule.':': no legal move is left.'));return}
+// a card on the board: a line of text and buttons [label, action]; the first is the default
+function card(title,text,...buttons){$('ask').hidden=false;$('ask').innerHTML=`<p><b>${title}</b>${text}</p><div class="seg">${buttons.map(([t],i)=>`<button${i?'':' class="main"'}>${t}</button>`).join('')}</div>`;[...$('ask').querySelectorAll('button')].forEach((b,i)=>b.onclick=()=>{$('ask').hidden=true;buttons[i][1]()});$('ask').querySelector('button').focus({preventScroll:true})}
+$('ask').addEventListener('keydown',e=>{if(e.key==='Escape')$('ask').hidden=true});
+function status(){const e=outcome();if(e){const you=e.winner===st.human,who=auto||st.watched?(e.winner?'The second player wins':'The first player wins'):you?'You win':'It wins',why=e.rep?'The position occurred four times.':'No legal move is left.';
+  say(who+'.');card(who,why,['Play again',()=>fresh(st.watched?0:st.human)],['Take back',()=>$('undo').click()],['Look at the board',()=>{}]);return}
  if(!busy&&now().side===st.human)say((S.inCheck(now())?'You are in check. ':'')+(st.moves.length?`It played ${st.moves.at(-1)}. Your move.`:'Your move: choose a piece, then a square.'))}
 
 const pause=ms=>new Promise(r=>setTimeout(r,ms));
@@ -107,13 +112,13 @@ function play(m){const p=now(),turned=p.side!==st.human,t=S.text(p,m),v=s=>s>24?
 async function next(){if(outcome()){auto=false;draw();return}if(auto){const my=run;await pause(350);if(my===run&&auto)quantum()}else if(now().side!==st.human)quantum()}
 function click(s){if(busy||auto||outcome())return;const p=now();if(p.side!==st.human)return;const L=S.legal(p),hit=L.filter(m=>m.from===from&&m.to===s);$('ask').hidden=true;
  if(hit.length===1)return play(hit[0]);
- if(hit.length===2){$('ask').hidden=false;$('ask').innerHTML='<span>Promote?</span><button id="yes">Promote</button><button id="no">Keep as it is</button>';$('yes').onclick=()=>play(hit.find(m=>m.promote));$('no').onclick=()=>play(hit.find(m=>!m.promote));$('yes').focus();return}
+ if(hit.length===2)return card('Promote?',`Your ${NAME[p.b[from]]} can turn over on this move.`,['Promote',()=>play(hit.find(m=>m.promote))],['Keep as it is',()=>play(hit.find(m=>!m.promote))]);
  from=from===s||!L.some(m=>m.from===s)?null:s;draw()}
 $('board').addEventListener('click',e=>{const g=e.target.closest('[data-s]');if(g)click(+g.dataset.s)});
 $('board').addEventListener('keydown',e=>{const g=e.target.closest('[data-s]');if(g&&(e.key==='Enter'||e.key===' ')){e.preventDefault();const s=+g.dataset.s;click(s);$('board').querySelector(`[data-s="${s}"]`)?.focus()}});
 function fresh(h){run++;busy=auto=false;st.human=h;st.moves=[];st.watched=false;line=[S.start()];from=last=null;$('ask').hidden=true;save();draw();status();next()}
 $('new').onclick=()=>fresh(0);$('swap').onclick=()=>fresh(1);
-$('undo').onclick=()=>{run++;busy=false;do st.moves.pop();while(st.moves.length&&st.moves.length%2!==st.human);replay(st.moves);from=last=null;save();draw();status();next()};
+$('undo').onclick=()=>{run++;busy=false;do st.moves.pop();while(st.moves.length&&st.moves.length%2!==st.human);replay(st.moves);from=last=null;$('ask').hidden=true;st.watched=false;save();draw();status();next()};
 $('watch').onclick=()=>{if(auto){auto=false;run++;busy=false;st.human=now().side;draw();status()}else{if(outcome())fresh(0);auto=true;st.watched=true;run++;quantum()}};
 
 function seg(id,items,get,set){const d=()=>$(id).innerHTML=items.map(([v,t])=>`<button data-v="${v}" aria-pressed="${String(get())===String(v)}">${t}</button>`).join('');d();$(id).onclick=e=>{const b=e.target.closest('button');if(!b)return;set(b.dataset.v);d();$(id).querySelector(`[data-v="${b.dataset.v}"]`).focus()};return d}

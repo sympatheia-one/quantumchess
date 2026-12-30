@@ -1,0 +1,394 @@
+{
+ "device": "coin",
+ "start": 25600,
+ "shots": 64,
+ "batch": 32,
+ "lr": 0.003,
+ "seed": 0,
+ "log": [
+  {
+   "update": 0,
+   "seconds": 0,
+   "positions": 0,
+   "random": {
+    "score": 0.965,
+    "ci": 0.017381478041135403,
+    "games": 400,
+    "wins": 385,
+    "draws": 2,
+    "losses": 13,
+    "plies": 32.545
+   },
+   "greedy": {
+    "score": 0.5825,
+    "ci": 0.03774964541082758,
+    "games": 400,
+    "wins": 205,
+    "draws": 56,
+    "losses": 139,
+    "plies": 80.1
+   },
+   "search 2": {
+    "score": 0.0575,
+    "ci": 0.02322586389714803,
+    "games": 400,
+    "wins": 23,
+    "draws": 0,
+    "losses": 377,
+    "plies": 21.0375
+   }
+  },
+  {
+   "update": 100,
+   "seconds": 1058.7740000000001,
+   "positions": 3200,
+   "random": {
+    "score": 0.9375,
+    "ci": 0.02374982147512908,
+    "games": 400,
+    "wins": 374,
+    "draws": 2,
+    "losses": 24,
+    "plies": 31.89
+   },
+   "greedy": {
+    "score": 0.59125,
+    "ci": 0.03917190419024134,
+    "games": 400,
+    "wins": 211,
+    "draws": 51,
+    "losses": 138,
+    "plies": 79.79
+   },
+   "search 2": {
+    "score": 0.0375,
+    "ci": 0.01829789097328847,
+    "games": 400,
+    "wins": 15,
+    "draws": 0,
+    "losses": 385,
+    "plies": 22.2275
+   }
+  },
+  {
+   "update": 200,
+   "seconds": 2129.69174,
+   "positions": 6400,
+   "random": {
+    "score": 0.95,
+    "ci": 0.021692112361258575,
+    "games": 400,
+    "wins": 379,
+    "draws": 2,
+    "losses": 19,
+    "plies": 32.3925
+   },
+   "greedy": {
+    "score": 0.535,
+    "ci": 0.032406265291618434,
+    "games": 400,
+    "wins": 185,
+    "draws": 58,
+    "losses": 157,
+    "plies": 83.795
+   },
+   "search 2": {
+    "score": 0.035,
+    "ci": 0.01772515459813082,
+    "games": 400,
+    "wins": 14,
+    "draws": 0,
+    "losses": 386,
+    "plies": 21.74
+   }
+  },
+  {
+   "update": 300,
+   "seconds": 3206.8680400000003,
+   "positions": 9600,
+   "random": {
+    "score": 0.89625,
+    "ci": 0.0305348698850097,
+    "games": 400,
+    "wins": 358,
+    "draws": 1,
+    "losses": 41,
+    "plies": 37.215
+   },
+   "greedy": {
+    "score": 0.55375,
+    "ci": 0.03436457489243375,
+    "games": 400,
+    "wins": 187,
+    "draws": 69,
+    "losses": 144,
+    "plies": 87.25
+   },
+   "search 2": {
+    "score": 0.025,
+    "ci": 0.015140713524472705,
+    "games": 400,
+    "wins": 10,
+    "draws": 0,
+    "losses": 390,
+    "plies": 21.135
+   }
+  },
+  {
+   "update": 400,
+   "seconds": 4270.08704,
+   "positions": 12800,
+   "random": {
+    "score": 0.93875,
+    "ci": 0.0223758998022381,
+    "games": 400,
+    "wins": 374,
+    "draws": 3,
+    "losses": 23,
+    "plies": 36.065
+   },
+   "greedy": {
+    "score": 0.5175,
+    "ci": 0.03499644705584644,
+    "games": 400,
+    "wins": 169,
+    "draws": 76,
+    "losses": 155,
+    "plies": 90.97
+   },
+   "search 2": {
+    "score": 0.0325,
+    "ci": 0.017126239822338744,
+    "games": 400,
+    "wins": 13,
+    "draws": 0,
+    "losses": 387,
+    "plies": 21.2725
+   }
+  },
+  {
+   "update": 500,
+   "seconds": 5346.64104,
+   "positions": 16000,
+   "random": {
+    "score": 0.94125,
+    "ci": 0.02303481933964428,
+    "games": 400,
+    "wins": 375,
+    "draws": 3,
+    "losses": 22,
+    "plies": 33.64
+   },
+   "greedy": {
+    "score": 0.5925,
+    "ci": 0.03530536636932637,
+    "games": 400,
+    "wins": 204,
+    "draws": 66,
+    "losses": 130,
+    "plies": 84.885
+   },
+   "search 2": {
+    "score": 0.0325,
+    "ci": 0.018481596169836755,
+    "games": 400,
+    "wins": 13,
+    "draws": 0,
+    "losses": 387,
+    "plies": 20.6475
+   }
+  },
+  {
+   "update": 600,
+   "seconds": 6417.87882,
+   "positions": 19200,
+   "random": {
+    "score": 0.95375,
+    "ci": 0.01997725811287782,
+    "games": 400,
+    "wins": 381,
+    "draws": 1,
+    "losses": 18,
+    "plies": 33.415
+   },
+   "greedy": {
+    "score": 0.59625,
+    "ci": 0.03909482593097026,
+    "games": 400,
+    "wins": 201,
+    "draws": 75,
+    "losses": 124,
+    "plies": 85.125
+   },
+   "search 2": {
+    "score": 0.03,
+    "ci": 0.01649829593758765,
+    "games": 400,
+    "wins": 12,
+    "draws": 0,
+    "losses": 388,
+    "plies": 21.44
+   }
+  },
+  {
+   "update": 700,
+   "seconds": 7486.82298,
+   "positions": 22400,
+   "random": {
+    "score": 0.93625,
+    "ci": 0.02304005660893032,
+    "games": 400,
+    "wins": 374,
+    "draws": 1,
+    "losses": 25,
+    "plies": 34.0325
+   },
+   "greedy": {
+    "score": 0.5875,
+    "ci": 0.04002089592391409,
+    "games": 400,
+    "wins": 198,
+    "draws": 74,
+    "losses": 128,
+    "plies": 85.5675
+   },
+   "search 2": {
+    "score": 0.025,
+    "ci": 0.015140713524472705,
+    "games": 400,
+    "wins": 10,
+    "draws": 0,
+    "losses": 390,
+    "plies": 20.76
+   }
+  },
+  {
+   "update": 800,
+   "seconds": 8565.01274,
+   "positions": 25600,
+   "random": {
+    "score": 0.92375,
+    "ci": 0.024609941764830362,
+    "games": 400,
+    "wins": 368,
+    "draws": 3,
+    "losses": 29,
+    "plies": 35.3625
+   },
+   "greedy": {
+    "score": 0.55625,
+    "ci": 0.03780194602286471,
+    "games": 400,
+    "wins": 174,
+    "draws": 97,
+    "losses": 129,
+    "plies": 92.705
+   },
+   "search 2": {
+    "score": 0.02,
+    "ci": 0.013613354365674435,
+    "games": 400,
+    "wins": 8,
+    "draws": 0,
+    "losses": 392,
+    "plies": 20.68
+   }
+  },
+  {
+   "update": 900,
+   "seconds": 9640.01988,
+   "positions": 28800,
+   "random": {
+    "score": 0.895,
+    "ci": 0.0320919971551637,
+    "games": 400,
+    "wins": 357,
+    "draws": 2,
+    "losses": 41,
+    "plies": 36.505
+   },
+   "greedy": {
+    "score": 0.56125,
+    "ci": 0.03749107079622074,
+    "games": 400,
+    "wins": 149,
+    "draws": 151,
+    "losses": 100,
+    "plies": 95.71
+   },
+   "search 2": {
+    "score": 0.04,
+    "ci": 0.018846835704711865,
+    "games": 400,
+    "wins": 16,
+    "draws": 0,
+    "losses": 384,
+    "plies": 20.01
+   }
+  },
+  {
+   "update": 1000,
+   "seconds": 10709.15962,
+   "positions": 32000,
+   "random": {
+    "score": 0.91875,
+    "ci": 0.02643926742194354,
+    "games": 400,
+    "wins": 367,
+    "draws": 1,
+    "losses": 32,
+    "plies": 36.085
+   },
+   "greedy": {
+    "score": 0.52625,
+    "ci": 0.03731365072129439,
+    "games": 400,
+    "wins": 135,
+    "draws": 151,
+    "losses": 114,
+    "plies": 97.435
+   },
+   "search 2": {
+    "score": 0.0425,
+    "ci": 0.02058187596139993,
+    "games": 400,
+    "wins": 17,
+    "draws": 0,
+    "losses": 383,
+    "plies": 20.0725
+   }
+  },
+  {
+   "update": 1009,
+   "seconds": 10806.63622,
+   "positions": 32288,
+   "random": {
+    "score": 0.92875,
+    "ci": 0.026080892474401755,
+    "games": 400,
+    "wins": 371,
+    "draws": 1,
+    "losses": 28,
+    "plies": 35.265
+   },
+   "greedy": {
+    "score": 0.5275,
+    "ci": 0.037377054068696625,
+    "games": 400,
+    "wins": 141,
+    "draws": 140,
+    "losses": 119,
+    "plies": 98.92
+   },
+   "search 2": {
+    "score": 0.05,
+    "ci": 0.021968456143448792,
+    "games": 400,
+    "wins": 20,
+    "draws": 0,
+    "losses": 380,
+    "plies": 20.125
+   }
+  }
+ ]
+}
