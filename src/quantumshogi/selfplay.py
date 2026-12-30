@@ -966,12 +966,15 @@ class Learner:
     only one stream is played. Everything random comes from `seed`.
     """
 
-    def __init__(self, seed=0, n=6, layers=3, kind=0, members=1, games=128, buffer=400_000, max_ply=120, spread=0.05):
+    def __init__(self, seed=0, n=6, layers=3, kind=0, members=1, games=128, buffer=400_000, max_ply=120, spread=0.05, mask=None):
         rng = self.rng = np.random.default_rng(seed)
         self.n, self.layers, self.kind, self.max_ply = n, layers, kind, max_ply
         A = n * (2 * layers + 1)
         self.W = rng.uniform(-spread, spread, (members, FEATURES, A)).astype(np.float32)
         self.W[:, -1] *= 10                                     # the constant row: where the circuit rests
+        self.mask = mask                                        # optional [FEATURES, A] of 0 and 1: which angles a row may turn
+        if mask is not None:
+            self.W *= mask
         width, size = (2 ** n, 1) if kind < 2 else (A + 1, 0.1)
         self.raw = rng.uniform(-size, size, (members, 1, width)).astype(np.float32)
         self.moments = [np.zeros_like(x) for x in (self.W, self.W, self.raw, self.raw)]
@@ -1014,6 +1017,8 @@ class Learner:
                 c = self.scores[e].astype(float)
                 (_stream_gradients if stream else _gradients)(self.rows[i], self.y[i], self.copies[e, i], self.W[e], c, self.n, self.layers, self.kind, da, dc, err)
                 _scatter(G, self.rows[i].reshape(-1, 1) if stream else self.rows[i], da.reshape(-1, A))
+                if self.mask is not None:
+                    G *= self.mask
                 g = dc.sum(0, keepdims=True) * (1 - c ** 2 if self.kind < 2 else 1)
                 m, v, mr, vr = (x[e] for x in self.moments)
                 _adam(self.W[e], G, m, v, lr, self.updates)
