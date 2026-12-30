@@ -26,6 +26,7 @@ from quantumshogi.rules import LETTERS, Game, Move, Position
 from quantumshogi import selfplay as sp
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
 R, OUT = ROOT / "results", ROOT / "paper/figures"
 BLUE, ORANGE, AQUA, INK, SOFT, RULE = "#257de0", "#f47230", "#00b894", "#191919", "#666666", "#dddddd"
 plt.rcParams.update({"font.size": 8.5, "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": SOFT,
@@ -610,6 +611,49 @@ def quantum_figure():
     macro("mateSearchWon", pct(load("mates")["players"]["search 2"]["won"]))
 
 
+def memory_figure():
+    """Qubits or bits as the memory of a board: error of the predicted move values, and games between the two."""
+    from shogi_coherence import permutation
+    data = [json.loads(x) for x in (R / "shogi_memory.jsonl").read_text().splitlines()]
+    got = lambda stage, **k: [d for d in data if d["stage"] == stage and all(d[x] == y for x, y in k.items())]
+    models, sizes = ("qubits", "bits", "bits+", "coins"), (1, 2, 3, 4, 6)
+    names, colours = {"qubits": "qubits", "bits": "bits", "bits+": "bits, deeper circuit", "coins": "independent coins"}, dict(zip(models, (BLUE, ORANGE, AQUA, SOFT)))
+    rms = {(m, n): [d["rms"] for d in got("confirm", model=m, n=n)] for m in models for n in sizes}
+    assert all(len(x) == 8 for x in rms.values())
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.4, 2.7), gridspec_kw=dict(width_ratios=(1.25, 1), wspace=.28))
+    shift = {"qubits": 0, "bits": .07, "bits+": -.07, "coins": 0}
+    for m in reversed(models):
+        a.plot([n + shift[m] for n in sizes], [np.mean(rms[m, n]) for n in sizes], color=colours[m], marker="osD^"[models.index(m)], label=names[m], lw=1.6, ms=4.5)
+        for n in sizes:
+            a.plot([n + shift[m]] * 8, rms[m, n], ".", color=colours[m], ms=3, alpha=.45)
+    a.set(xticks=sizes, xlabel="units kept", ylabel="r.m.s. error of a move's value", title="What the memory still knows about the board")
+    a.legend(handles=a.get_legend_handles_labels()[0][::-1], fontsize=7.5)
+    duel = {n: [d["duel"] for d in got("games", n=n)] for n in sizes}
+    assert all(len(x) == 8 for x in duel.values())
+    for n in sizes:
+        b.plot(n + np.linspace(-.13, .13, 8), sorted(duel[n]), ".", color=BLUE, ms=5, alpha=.6)
+        b.plot([n - .25, n + .25], [np.mean(duel[n])] * 2, color=BLUE, lw=2)
+        b.annotate(f"{100 * np.mean(duel[n]):.1f}%", (n, max(duel[n])), (0, 5), textcoords="offset points", ha="center", fontsize=7.5, color=INK)
+    b.axhline(.5, color=INK, lw=.8, ls=(0, (4, 3)))
+    b.margins(y=.16)
+    b.set(xticks=sizes, xlabel="units kept", ylabel="score of the qubits", title="Qubits against the best classical memory")
+    save(fig, "shogi_memory")
+    rows = []
+    word = {1: "One", 2: "Two", 3: "Three", 4: "Four", 6: "Six"}
+    for n in sizes:
+        q, best = rms["qubits", n], min(models[1:], key=lambda m: np.mean(rms[m, n]))
+        assert best == "bits+"
+        p, x = permutation(q, rms[best, n]), np.array(duel[n]) - .5
+        flips = np.abs((np.array(np.meshgrid(*[(1, -1)] * 8)).reshape(8, -1).T * x).mean(1))
+        pg = float(np.mean(flips >= abs(x.mean()) - 1e-12))
+        same, low = (lambda m: pct(np.mean([d["same"] for d in got("confirm", model=m, n=n)]))), [np.mean([d[k] for d in got("games", n=n)]) for k in ("qubits_greedy", "rival_greedy")]
+        rows.append(f"{n} & {np.mean(q):.4f} & {np.mean(rms['bits', n]):.4f} & {np.mean(rms['bits+', n]):.4f} & {np.mean(rms['coins', n]):.4f} & {p:.4f} & {pct(np.mean(duel[n]), 1)} & {pg:.3f} & {pct(low[0])} & {pct(low[1])}" + r"\\")
+        print(n, p, np.mean(duel[n]), pg)
+        macro(f"mem{word[n]}Duel", pct(np.mean(duel[n]), 1))
+    assert all(np.mean(rms["bits+", n + 1]) < np.mean(rms["qubits", n]) for n in (1, 2, 3)) and all(min(duel[n]) > .5 for n in (1, 2, 3, 4))
+    (ROOT / "paper/shogi_memory.tex").write_text("\n".join(rows) + "\n")
+
+
 def hardware_figure():
     """The real QPU next to a simulation with the error rates of that QPU on that day."""
     chips = [c for c in ("ibm_kingston", "ibm_fez") if (R / f"shogi_hw_values_{c}.json").exists()]
@@ -793,7 +837,7 @@ def sentences():
 
 
 if __name__ == "__main__":
-    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), quantum_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
+    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), quantum_figure(), memory_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))

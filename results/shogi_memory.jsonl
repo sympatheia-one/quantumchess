@@ -362,3 +362,7 @@
 {"stage": "games", "n": 6, "seed": 10, "rival": "bits+", "duel": 0.499, "qubits_greedy": 0.94, "rival_greedy": 0.964}
 {"stage": "games", "n": 6, "seed": 11, "rival": "bits+", "duel": 0.5705, "qubits_greedy": 0.968, "rival_greedy": 0.959}
 {"stage": "games", "n": 6, "seed": 13, "rival": "bits+", "duel": 0.522, "qubits_greedy": 0.9435, "rival_greedy": 0.95}
+{"stage": "games", "n": 6, "seed": 16, "rival": "bits+", "duel": 0.555, "qubits_greedy": 0.9675, "rival_greedy": 0.955}
+{"stage": "games", "n": 6, "seed": 15, "rival": "bits+", "duel": 0.579, "qubits_greedy": 0.959, "rival_greedy": 0.9555}
+{"stage": "games", "n": 6, "seed": 14, "rival": "bits+", "duel": 0.5255, "qubits_greedy": 0.951, "rival_greedy": 0.946}
+{"stage": "games", "n": 6, "seed": 17, "rival": "bits+", "duel": 0.5275, "qubits_greedy": 0.9505, "rival_greedy": 0.948}

@@ -409,6 +409,38 @@ What these tests do not do is convince a determined sceptic. They trust that a s
 \paragraph{Clifford gates.} Circuits of Clifford gates can be simulated efficiently at any size~\cite{gottesman}. The CZ gates and the $\sqrt X$ pulses here are Clifford; the learned rotations are not. The stabilizer R\'enyi entropy~\cite{leone}, which is zero for every stabilizer state, averages \magicMean{} on game positions, against \magicHaar{} for random six-qubit states. Across the middle cut the circuits hold \entMean{} ebits of entanglement on average, of a possible 3.
 Rounding every angle to a multiple of $\pi/2$ leaves a Clifford circuit, and the score against the two-ply search drops from \cliffExact{} to \cliffHalf; multiples of $\pi/8$ give \cliffEighth. We read this as a statement about precision. Coarse weights would hurt a classical model too. At six qubits none of these numbers bears on the cost of simulation, which is 64 amplitudes in any case.
 
+\section{When coherence helps: a small memory}\label{sec:memory}
+The player of the last sections gains nothing from coherence. There is a reason to expect that. The laptop reads the whole board, adds up 42 numbers without error, and hands them over. The qubits are never asked to remember anything. This section gives them that job.
+
+Suppose the board streams by, one piece at a time, and only $n$ units of memory survive. Then a move is named, and we ask how good it is. A classical memory of $n$ bits must decide what to keep before it hears the question. Qubits can put off part of the decision: the state is kept, and the question chooses the basis in which it is measured. The smallest example has two facts and one unit of memory.
+
+\begin{proposition}[after~\cite{rac}]\label{prop:rac}
+Let $x_1,x_2\in\{1,-1\}$ be independent and uniformly random, and let $j\in\{1,2\}$ be drawn uniformly after the memory has been written. The memory is asked for $x_j$. (a) With one classical bit, and any amount of randomness, the answer is right with probability at most $3/4$. (b) One qubit achieves $\cos^2(\pi/8)\approx0.854$, with the gates of our circuit.
+\end{proposition}
+\begin{proof}
+(a) Randomness only averages over deterministic strategies, so consider one of those. For each stored bit $m\in\{0,1\}$ it has a pair of answers $g_m=(g_{m,1},g_{m,2})$. If the pair $(x_1,x_2)$ equals $g_0$ or $g_1$, both questions may be answered correctly. This covers at most two of the four pairs. Each other pair differs from both $g_0$ and $g_1$, so at most one of its questions is answered correctly. That makes at most $2\cdot2+2\cdot1=6$ right answers out of 8.
+(b) Apply $R_Y(\frac\pi2-x_1\frac\pi4)$ and then $R_Z((1-x_2)\frac\pi2)$ to $\ket0$. The first gate gives the Bloch vector $\frac1{\sqrt2}(1,0,x_1)$; the second leaves it alone or turns it by $\pi$ about the $z$ axis, which gives $\frac1{\sqrt2}(x_2,0,x_1)$. For $j=1$ measure, and answer 1 on outcome 0. For $j=2$ apply $R_Y(-\frac\pi2)$ first, which turns the $x$ axis into the $z$ axis. Either way the answer is right with probability $\frac12(1+\frac1{\sqrt2})=\cos^2\frac\pi8$.
+\end{proof}
+
+The gain does not grow with the size of the memory. To answer any one of $k$ questions with probability $p$, $n$ qubits need $n\ge(1-H(p))k$, where $H$ is the binary entropy, and classical bits get by with that much plus $O(\log k)$~\cite{rac,nayak}. So we expected coherence to help a memory of few units and to stop mattering for a larger one.
+
+\paragraph{The test.} The board turns $n$ qubits through the circuit of Figure~\ref{fig:circuit} with two layers. In the \emph{qubit} memory the state is kept, the move turns it by $2n$ learned angles and one round of CZ gates, and it is measured. In the \emph{bit} memory the state is measured before the move is named, and the $n$ bits are kept. In both, a table that belongs to the move turns the bitstring into a value. For the bits this table is the best use anyone can make of them. Two more classical models check the comparison: \emph{deeper} gives the bits a third layer, so that they have as many angles as the qubits have for board and move together, and \emph{coins} keeps $n$ independent bits, each with a learned bias. The target is the value that the player of Section~\ref{sec:learn} gives to the move, on 112{,}000 positions for training and 16{,}000 others for the test. Everything is simulated without noise.
+
+We fixed the comparison in writing after short trials with one seed, which is not used here, and before all other runs. Each model was tuned over four learning rates at every size. The best setting was then trained from eight new seeds. The criterion was a smaller error than the best classical model with $p<0.01$ in a permutation test, for each of the five sizes separately. A smaller error need not win games, so we also let the eight qubit memories play the eight best classical ones, 1000 games per pair, with the criterion again fixed in advance.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_memory}
+\caption{A memory of $n$ units for a board of thirteen features. Left: error of the predicted value of a move on positions not trained on; small dots are the eight training runs, lines join the means. Right: score of the qubit memories in games against the classical memories with the smallest error; dots are pairs of training runs, bars their means.}\label{fig:memory}\end{figure}
+\begin{table}[t]\centering\small\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{ccccccccrr}\toprule
+&\multicolumn{5}{c}{error of a move's value}&\multicolumn{2}{c}{games}&\multicolumn{2}{c}{against greedy}\\\cmidrule(lr){2-6}\cmidrule(lr){7-8}\cmidrule(lr){9-10}
+$n$&qubits&bits&deeper&coins&$p$&qubits score&$p$&qubits&deeper\\\midrule
+\rows{shogi_memory}\bottomrule
+\end{tabular}\caption{The memory test in numbers, means over eight training runs. The first $p$ compares the errors of qubits and \emph{deeper}, which was the best classical model at every size; the second tests whether the score in games differs from one half.}\label{tab:memory}\end{table}
+
+\paragraph{Result.} Figure~\ref{fig:memory} and Table~\ref{tab:memory} show the outcome. Qubits have the smaller error at every size up to four, and meet the criterion at one, two and four units; at three units $p=0.013$ misses it. At six units the errors are equal. In games the qubits score \memOneDuel{} with one unit, \memTwoDuel{} with two, \memThreeDuel{} with three and \memFourDuel{} with four. At these sizes each of the eight pairs of training runs ends in their favour, which gives the smallest $p$ that eight pairs allow. With six units they score \memSixDuel, and the criterion is missed. Coherence helps this player when memory is scarce, and the gain fades as memory grows, as the bound says it should.
+
+\paragraph{What this does not show.} The advantage is over a classical memory of the same number of units, and one more bit makes up for it: at every size where the next one was tested, the deeper bit memory with $n+1$ units has a smaller error than the qubits with $n$. The value is a mean, so the board has to stream by once for every shot. The eight runs differ in their random numbers and share one set of positions. The result is about this family of circuits, trained this way, and the simulation is without noise; we have not run this test on the QPU. And the player of the other sections, which keeps the whole board on a laptop, has no use for any of it.
+
 \section{Playing a human}
 Your opponent evaluates every legal move, on average about 35, with four circuits and 256 shots each. That is one job of about \moveSeconds{} metered seconds, so a game of 30 moves uses \gameMinutes{} minutes of the allowance, plus whatever time the queue takes.
 {\small\begin{verbatim}
@@ -515,6 +547,8 @@ All games are in \texttt{results/shogi\_hw\_games\_*.json}.
   python scripts/shogi_relearn.py curve qpu        # train again from the QPU's bits
   python scripts/shogi_quantum.py bits             # tests 1 and 2 of Section 10
   python scripts/shogi_quantum.py witness          # test 3, simulated
+  python scripts/shogi_memory.py data              # the memory test, Section 11:
+  python scripts/shogi_memory.py confirm           #   its plan is in the file
   python scripts/shogi_studies.py foresight        # ranking of mating moves
   python scripts/shogi_paper.py                    # figures and numbers
 \end{verbatim}}
@@ -600,6 +634,8 @@ Now \emph{mate} is flipped if $x=25$, $t$ is one step from $e$ as above, and $\m
 \bibitem{bouland} A.~Bouland, M.~Ding, S.~Jain, \emph{Exponential quantum space advantage in random data streams}, arXiv:2610.03645 (2026).
 \bibitem{voronova} N.~Voronova, \emph{Four Ways to Stream: Exponential Separations from Random Order and Quantum Memory}, arXiv:2610.06727 (2026).
 \bibitem{ng} K.~K.~Ng, H.~J.~Li, M.~Gu, J.~Thompson, \emph{Single-shot online sequence classification with unbounded quantum memory advantage}, arXiv:2608.23669 (2026).
+\bibitem{rac} A.~Ambainis, A.~Nayak, A.~Ta-Shma, U.~Vazirani, \emph{Dense quantum coding and quantum finite automata}, Journal of the ACM 49, 496 (2002), arXiv:quant-ph/9804043.
+\bibitem{nayak} A.~Nayak, \emph{Optimal lower bounds for quantum automata and random access codes}, 40th Annual Symposium on Foundations of Computer Science, 369--376 (1999), arXiv:quant-ph/9904093.
 \bibitem{perez} A.~P\'erez-Salinas, A.~Cervera-Lierta, E.~Gil-Fuster, J.~I.~Latorre, \emph{Data re-uploading for a universal quantum classifier}, Quantum 4, 226 (2020).
 \bibitem{bowles} J.~Bowles, S.~Ahmed, M.~Schuld, \emph{Better than classical? The subtle art of benchmarking quantum machine learning models}, arXiv:2403.07059 (2024).
 \bibitem{molteni} R.~Molteni et al., \emph{Supervised Learning with Quantum Hamiltonian Embeddings}, arXiv:2610.26833 (2026).
