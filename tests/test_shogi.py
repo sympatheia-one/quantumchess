@@ -1,13 +1,14 @@
 """Minishogi: rules, circuit, learning, play. Two independent versions of everything that is easy to get wrong."""
 import json
 import random
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
 
 from quantumchess.devices import open_device
-from quantumshogi import cli, learn, selfplay as sp
-from quantumshogi.engine import QuantumPlayer, board_job, evaluate, heron_noise, open_player_device
+from quantumshogi import cli, learn, match, selfplay as sp
+from quantumshogi.engine import FastDevice, QuantumPlayer, board_job, evaluate, heron_noise, open_player_device
 from quantumshogi.match import ShogiMatch
 from quantumshogi.net import FEATURES, Net, checkpoints, circuit, features, primed, probabilities
 from quantumshogi.oracle import move_index, rules_oracle
@@ -86,7 +87,7 @@ def test_circuit_matches_qiskit_and_compiled_code(positions, small):
     for x in a:
         qc = circuit().remove_final_measurements(inplace=False).assign_parameters(x)
         assert np.allclose(Statevector(qc).probabilities(), probabilities(x, 6, 3)[0])
-    fast = [sp.evaluate(sp.pack(p), *sp.player(small), sp.seeds(0, 1)[0]) for p in positions[:50]]
+    fast = sp.evaluate(np.array([sp.pack(p) for p in positions[:50]]), *sp.player(small), sp.seeds(0, 1)[0])
     assert np.allclose(fast, small.values(positions[:50]), atol=1e-6)
 
 
@@ -188,6 +189,59 @@ def test_match_file_survives_restarts(tmp_path):
     assert "bits" not in json.loads(f.read_text())["calls"][0]
     with pytest.raises(ValueError):
         m.human_move("b1b2")
+
+
+class Queue(FastDevice):
+    """A shared machine: a job is queued the first time anyone asks, then done. Jobs outlive the process."""
+    jobs, is_local, qpu_seconds = {}, False, 0.0
+
+    def submit(self, jobs, shots):
+        job = SimpleNamespace(bits=FastDevice("x", seed=len(Queue.jobs))._run(jobs, shots), name=f"job{len(Queue.jobs)}", asked=0)
+        job.job_id = lambda: job.name
+        job.status = lambda: setattr(job, "asked", job.asked + 1) or ("QUEUED" if job.asked == 1 else "DONE")
+        Queue.jobs[job.name] = job
+        return job, [[len(p), 1] for _, _, p in jobs]
+
+    def attach(self, name):
+        return Queue.jobs[name]
+
+    def gather(self, job, jobs, layout, shots):
+        self.qpu_seconds += 2.5
+        return job.bits
+
+
+def test_calibration_file_and_folding(tmp_path):
+    from quantumchess.devices import calibration
+    f = tmp_path / "c.json"
+    f.write_text(json.dumps({k: v for k, v in calibration("FakePittsburgh").items() if k != "backend"}))
+    assert np.allclose(open_player_device(f"sim:2@{f}")._noise, heron_noise(2))
+    once, thrice = heron_noise(1), open_player_device("sim:1+fold3")._noise
+    assert np.isclose(1 - thrice[1], (1 - once[1]) ** 3) and thrice[2] > 2.9 * once[2] and thrice[4] == once[4]
+
+
+def test_no_job_is_lost_or_sent_twice(tmp_path, monkeypatch):
+    monkeypatch.setattr(match, "open_player_device", lambda spec, **kw: Queue(spec))
+    Queue.jobs = {}
+    ShogiMatch.new(tmp_path / "g.json", "ibm:x", shots=16, human="second", budget=2.0)
+    with pytest.raises(match.Pending):
+        ShogiMatch(tmp_path / "g.json").quantum_move(wait=False)
+    ShogiMatch(tmp_path / "g.json").quantum_move(wait=False)                # a new process collects the job
+    assert len(Queue.jobs) == 1
+    m = ShogiMatch(tmp_path / "g.json")
+    m.human_move(m.game.now.uci(m.game.now.legal_moves[0]))
+    with pytest.raises(match.BudgetSpent):
+        m.quantum_move(wait=False)
+    Queue.jobs = {}
+    learn.Trainer.start(tmp_path / "t.json", "ibm:x", primed(0), games=2, batch=2, shots=8)
+    done = 0
+    while done < 3:
+        try:
+            learn.Trainer(tmp_path / "t.json").update(wait=False)
+            done += 1
+        except match.Pending:
+            pass
+    t = learn.Trainer(tmp_path / "t.json")
+    assert len(Queue.jobs) == 3 and int(t.brain["step"]) == 3 and t.spent == 7.5
 
 
 def test_jobs_run_through_the_ibm_code_path():

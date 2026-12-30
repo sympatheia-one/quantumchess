@@ -171,13 +171,14 @@ class _Journal(Device):
             if job is None:                                 # a local job died with its process: run it again
                 job, call["layout"] = dev.submit(jobs, shots)
         else:
-            job = job or dev.attach(call["job_id"])
+            job, pause = job or dev.attach(call["job_id"]), 2
             while (status := str(job.status())) not in ("DONE", "ERROR", "CANCELLED"):
                 if not self.wait:
                     raise Pending(f"job {call['job_id']} is {status.lower()}")
                 if self.on_wait:
                     self.on_wait(call["job_id"], status)
-                time.sleep(20)
+                time.sleep(pause)
+                pause = min(20, pause * 1.5)
             if status != "DONE":
                 call["failed"] = True
                 m.save()

@@ -1,0 +1,13 @@
+{
+ "positions": 1200,
+ "answers": 2457600,
+ "wrong": 0,
+ "drop_mates": 300,
+ "pyffish_differs": 0,
+ "pyffish_mating_drops": 301,
+ "qubits": 145,
+ "work": 23,
+ "gates": 92373,
+ "toffolis": 1381657,
+ "max_controls": 28
+}

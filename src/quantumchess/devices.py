@@ -368,6 +368,7 @@ class RuntimeDevice(Device):
 
     def _tiled(self, key, circuit, rows):
         """(tiled circuit, copies): as many disjoint copies as useful, at most `rows`."""
+        rows = min(rows, MAX_QUBITS // circuit.num_qubits)
         if (key, "tiled", rows) not in self._compiled:
             places = placements(self.compiled(key, circuit), self.backend.target, limit=rows)
             self._compiled[key, "tiled", rows] = (tile_circuit(self.compiled(key, circuit), places), len(places))

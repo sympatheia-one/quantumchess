@@ -1,6 +1,6 @@
 """Measurements behind paper/minishogi.tex. Each part is independent and writes results/shogi_<part>.json.
 
-    python scripts/shogi_studies.py ladder | noise | shots | mates | replies | fairy | stream | device | openings
+    python scripts/shogi_studies.py ladder | noise | shots | mates | replies | fairy | stream | device | openings | rules | magic
 """
 import argparse
 import json
@@ -92,6 +92,42 @@ def shots(a):
         out.append(row)
         print(s, row["itself"]["score"], row["search 2"]["score"], flush=True)
     return out
+
+
+def magic(a):
+    """How far from classical shortcuts are the circuits? Clifford rounding, stabilizer Renyi entropy, entanglement."""
+    net, out, r, p = primed(), {}, random.Random(4), Position()
+    for name, grid in (("exact", None), ("pi/16", math.pi / 16), ("pi/8", math.pi / 8), ("pi/4", math.pi / 4), ("pi/2", math.pi / 2)):
+        noise = np.array([grid or 0, 0, 0, 0, 0], float)
+        me = (100, sp.player(net, mode=3 if grid else 0, noise=noise))
+        out[name] = {foe: score(me, rival(foe), a.games, 7000) for foe in ("random", "greedy", "search 2")}
+        print(name, {k: round(v["score"], 3) for k, v in out[name].items()}, flush=True)
+    n, D = net.n, 2 ** net.n
+    bits, entropy, cut = np.arange(D), [], []
+    had = np.array([[(-1) ** bin(z & i).count("1") for i in range(D)] for z in range(D)])
+
+    def renyi(psi):
+        """Stabilizer 2-Renyi entropy: 0 for stabilizer states. Sums <P>^4 over all 4^n Pauli strings."""
+        total = sum((abs(had @ (psi.conj() * psi[bits ^ x])) ** 4).sum() for x in bits)
+        return -math.log2(total / D)
+
+    boards = []
+    while len(boards) < 30:
+        if not p.legal_moves:
+            p = Position()
+        boards.append(p)
+        p = p.push(r.choice(p.legal_moves))
+    for psi in state(net.angles(boards).reshape(-1, net.n_angles), n, net.layers):
+        entropy.append(renyi(psi))
+        s = np.linalg.svd(psi.reshape(2 ** (n // 2), -1), compute_uv=False) ** 2
+        cut.append(float(-(s * np.log2(s + 1e-30)).sum()))
+    g = np.random.default_rng(0)
+    haar = [renyi(v / np.linalg.norm(v)) for v in g.normal(size=(20, D)) + 1j * g.normal(size=(20, D))]
+    check = renyi(state(np.round(net.angles(boards[:1])[0] / (np.pi / 2)) * np.pi / 2, n, net.layers)[0])
+    result = dict(games=out, magic=float(np.mean(entropy)), magic_haar=float(np.mean(haar)), magic_clifford=float(check),
+                  entanglement=float(np.mean(cut)), entanglement_max=n // 2)
+    print({k: v for k, v in result.items() if k != "games"})
+    return result
 
 
 def forced_win(s, plies):
@@ -321,6 +357,48 @@ def device(a):
     return dict(device=a.device, start=start, shots=a.shots, batch=a.batch, lr=a.lr, seed=a.seed, log=log)
 
 
+def rules(a):
+    """The reversible rules circuit against the plain rules, and the plain rules against Fairy-Stockfish's library."""
+    import pyffish as ff
+    from quantumshogi.oracle import move_index, rules_oracle
+    from quantumshogi.rules import parse_fen
+    rng, s, out = random.Random(a.seed + 11), sp.START.copy(), np.empty((256, 3), np.int64)
+    unpack = lambda s: Position(tuple(int(x) for x in s[:25]), (tuple(int(x) for x in s[25:30]), tuple(int(x) for x in s[30:35])), int(s[35]))
+    drops, every, t = [], [], time.time()               # positions with a mating pawn drop are rare, so collect them on purpose
+    while len(drops) < a.positions // 4:
+        n = sp.legal(s, out)
+        if n == 0:
+            s = sp.START.copy()
+            continue
+        if rng.random() < 0.02 and len(every) < a.positions - a.positions // 4:
+            every.append(unpack(s))
+        e = sp.where(s, 16)
+        if s[25] and e >= 5 and s[e - 5] == 0 and not any(s[k] == 1 for k in range(e % 5, 25, 5)):
+            q = sp.step(s, 25, e - 5, 0)
+            if not sp.leaves_king(q) and not sp.can_answer(q):
+                drops.append(unpack(s))
+        s = sp.step(s, *out[rng.randrange(n)])
+    print(len(every), "random positions and", len(drops), "with a mating pawn drop", round(time.time() - t), "s", flush=True)
+    boards, o, wrong, extra = every + drops, rules_oracle(), 0, 0
+    for i in range(0, len(boards), 32):
+        for p, marked in zip(boards[i:i + 32], o.evaluate(boards[i:i + 32])):
+            wrong += marked != sum(1 << move_index(m) for m in p.legal_moves)
+    differ = 0
+    for p in boards:
+        ours, theirs = {p.uci(m) for m in p.legal_moves}, set(ff.legal_moves("minishogi", p.fen, []))
+        for m in ours ^ theirs:
+            fen = ff.get_fen("minishogi", p.fen, [m]) if m in theirs else ""
+            if m in theirs and m.startswith("P@") and parse_fen(fen).in_check and not ff.legal_moves("minishogi", fen, []):
+                extra += 1                              # a mating pawn drop, which pyffish leaves to its caller
+            else:
+                differ += 1
+    st = o.stats()
+    result = dict(positions=len(boards), answers=2048 * len(boards), wrong=int(wrong), drop_mates=len(drops), pyffish_differs=differ,
+                  pyffish_mating_drops=extra, qubits=st.qubits, work=st.work_qubits, gates=st.gates, toffolis=st.toffolis, max_controls=st.max_controls)
+    print(result, flush=True)
+    return result
+
+
 def openings(a):
     """Does the result hold for other openings, both colours and an even longer random start?"""
     net, out = primed(), []
@@ -334,7 +412,7 @@ def openings(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=["ladder", "noise", "shots", "mates", "replies", "fairy", "stream", "device", "openings"])
+    ap.add_argument("part", choices=["ladder", "noise", "shots", "mates", "replies", "fairy", "stream", "device", "openings", "rules", "magic"])
     ap.add_argument("--games", type=int, default=200)
     ap.add_argument("--positions", type=int, default=300)
     ap.add_argument("--seconds", type=float, default=300)

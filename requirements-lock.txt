@@ -1,0 +1,11 @@
+chess==2.1.0
+llvmlite==0.50.0
+matplotlib==3.11.2
+numba==0.68.1
+numpy==2.5.5
+pyffish==0.0.91
+pytest==9.2.0
+qiskit==2.6.3
+qiskit-aer==0.18.4
+qiskit-ibm-runtime==0.53.0
+scipy==1.18.1

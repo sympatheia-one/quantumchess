@@ -255,67 +255,147 @@ def cz_line(re, im):
             re[i], im[i] = -re[i], -im[i]
 
 
+SIGN = np.array([-1.0 if bin(i & i >> 1).count("1") % 2 else 1.0 for i in range(256)])     # all CZ gates of a line
+
+
+@jit
+def ry_all(re, im, q, a, way):
+    """RY on qubit q of every circuit in a batch; re, im: [2**n, batch], a: one angle per circuit."""
+    c, s, h = np.cos(a / 2), way * np.sin(a / 2), 1 << q
+    for i in range(0, len(re), 2 * h):
+        for j in range(i, i + h):
+            for part in (re, im):
+                lo, hi = part[j], part[j + h]
+                for b in range(len(c)):
+                    u, v = lo[b], hi[b]
+                    lo[b], hi[b] = c[b] * u - s[b] * v, s[b] * u + c[b] * v
+
+
+@jit
+def phases(a, kind, pr, pi):
+    """The diagonal of a whole layer: RZ on every qubit, then CZ along the line. a: [n, batch]."""
+    n, B = a.shape
+    for b in range(B):
+        t = 0.0
+        for q in range(n):
+            t -= 0.5 * a[q, b]
+        pr[0, b], pi[0, b] = np.cos(t), np.sin(t)
+    size = 1
+    for q in range(n):
+        c, s = np.cos(a[q]), np.sin(a[q])
+        for i in range(size):
+            for b in range(B):
+                pr[size + i, b], pi[size + i, b] = c[b] * pr[i, b] - s[b] * pi[i, b], s[b] * pr[i, b] + c[b] * pi[i, b]
+        size *= 2
+    if kind == 0:
+        for i in range(size):
+            if SIGN[i] < 0:
+                for b in range(B):
+                    pr[i, b], pi[i, b] = -pr[i, b], -pi[i, b]
+
+
+@jit
+def turn(re, im, pr, pi, way):
+    for i in range(re.shape[0]):
+        for b in range(re.shape[1]):
+            x, y = re[i, b], im[i, b]
+            re[i, b], im[i, b] = pr[i, b] * x - way * pi[i, b] * y, way * pi[i, b] * x + pr[i, b] * y
+
+
 @jit
 def run(a, n, layers, kind, re, im):
+    """State vectors of a batch of circuits. a: [angles, batch]; re, im: [2**n, batch]."""
+    pr, pi = np.empty(re.shape), np.empty(re.shape)
     re[:] = 0
     im[:] = 0
     re[0] = 1
     for l in range(layers + 1):
         for q in range(n):
-            ry(re, im, q, a[2 * n * l + q])
+            ry_all(re, im, q, a[2 * n * l + q], 1.0)
         if l < layers:
-            for q in range(n):
-                rz(re, im, q, a[2 * n * l + n + q])
-            if kind == 0:
-                cz_line(re, im)
+            phases(a[2 * n * l + n:2 * n * (l + 1)], kind, pr, pi)
+            turn(re, im, pr, pi, 1.0)
 
 
 @jit
-def value_and_gradient(a, c, n, layers, kind, da, dc):
-    """Value, and its derivatives with respect to angles and scores (the same numbers parameter shifts give)."""
-    A = len(a)
+def exact_values(a, c, n, layers, kind):
+    """Noise-free values of a batch. a: [angles, batch]; c: [scores, batch]."""
+    A, B = a.shape
+    v = np.zeros(B)
     if kind >= 2:
-        z = c[A]
         for k in range(A):
-            dc[k] = np.tanh(a[k]) if kind == 2 else a[k]
-            z += c[k] * dc[k]
-        v = np.tanh(z)
+            for b in range(B):
+                v[b] += c[k, b] * (np.tanh(a[k, b]) if kind == 2 else a[k, b])
+        return np.tanh(v + c[A])
+    re, im = np.empty((1 << n, B)), np.empty((1 << n, B))
+    run(a, n, layers, kind, re, im)
+    for i in range(1 << n):
+        for b in range(B):
+            v[b] += c[i, b] * (re[i, b] ** 2 + im[i, b] ** 2)
+    return v
+
+
+@jit
+def gradients(a, c, n, layers, kind, da, dc):
+    """Values of a batch of circuits, with derivatives by angle and by score (the numbers parameter shifts give).
+    a, da: [angles, batch]; c: [scores], shared; dc: [scores, batch]."""
+    A, B = a.shape
+    v = np.zeros(B)
+    if kind >= 2:
+        v += c[A]
+        for k in range(A):
+            for b in range(B):
+                dc[k, b] = np.tanh(a[k, b]) if kind == 2 else a[k, b]
+                v[b] += c[k] * dc[k, b]
+        v = np.tanh(v)
         s = 1 - v * v
         for k in range(A):
-            da[k] = s * c[k] * (1 - dc[k] ** 2 if kind == 2 else 1.0)
-            dc[k] *= s
+            for b in range(B):
+                da[k, b] = s[b] * c[k] * (1 - dc[k, b] ** 2 if kind == 2 else 1.0)
+                dc[k, b] *= s[b]
         dc[A] = s
         return v
     D = 1 << n
-    re, im, lr, li = np.empty(D), np.empty(D), np.empty(D), np.empty(D)
+    re, im, lr, li = np.empty((D, B)), np.empty((D, B)), np.empty((D, B)), np.empty((D, B))
+    pr, pi, z = np.empty((D, B)), np.empty((D, B)), np.empty((D, B))
     run(a, n, layers, kind, re, im)
-    v = 0.0
     for i in range(D):
-        dc[i] = re[i] ** 2 + im[i] ** 2
-        v += c[i] * dc[i]
-        lr[i], li[i] = c[i] * re[i], c[i] * im[i]
+        for b in range(B):
+            dc[i, b] = re[i, b] ** 2 + im[i, b] ** 2
+            v[b] += c[i] * dc[i, b]
+            lr[i, b], li[i, b] = c[i] * re[i, b], c[i] * im[i, b]
+    da[:] = 0
     for l in range(layers, -1, -1):                 # walk back through the circuit
         if l < layers:
-            if kind == 0:
-                cz_line(re, im)
-                cz_line(lr, li)
-            for q in range(n):
-                k, g = 2 * n * l + n + q, 0.0
-                for i in range(D):
-                    z = lr[i] * im[i] - li[i] * re[i]
-                    g += -z if i >> q & 1 else z
-                da[k] = g
-                rz(re, im, q, -a[k])
-                rz(lr, li, q, -a[k])
+            k = 2 * n * l + n
+            for i in range(D):
+                for b in range(B):
+                    z[i, b] = lr[i, b] * im[i, b] - li[i, b] * re[i, b]
+                for q in range(n):
+                    sign, g = 1.0 - 2.0 * (i >> q & 1), da[k + q]
+                    for b in range(B):
+                        g[b] += sign * z[i, b]
+            phases(a[k:k + n], kind, pr, pi)
+            turn(re, im, pr, pi, -1.0)
+            turn(lr, li, pr, pi, -1.0)
         for q in range(n):
-            k, g, h = 2 * n * l + q, 0.0, 1 << q
+            k, h = 2 * n * l + q, 1 << q
+            g = da[k]
             for i in range(0, D, 2 * h):
                 for j in range(i, i + h):
-                    g += lr[j + h] * re[j] + li[j + h] * im[j] - lr[j] * re[j + h] - li[j] * im[j + h]
-            da[k] = g
-            ry(re, im, q, -a[k])
-            ry(lr, li, q, -a[k])
+                    for b in range(B):
+                        g[b] += lr[j + h, b] * re[j, b] + li[j + h, b] * im[j, b] - lr[j, b] * re[j + h, b] - li[j, b] * im[j + h, b]
+            ry_all(re, im, q, a[k], -1.0)
+            ry_all(lr, li, q, a[k], -1.0)
     return v
+
+
+def value_and_gradient(a, c, n, layers, kind, da, dc):
+    """One circuit; a convenience for tests."""
+    x, y = np.empty((len(a), 1)), np.empty((len(c), 1))
+    v = gradients(np.array(a, float)[:, None], np.asarray(c, float), n, layers, kind, x, y)
+    da[:], dc[:] = x[:, 0], y[:, 0]
+    return float(v[0])
 
 
 # -- the same circuit on a noisy machine ----------------------------------------------------------------------------
@@ -437,8 +517,8 @@ def noisy_shots(a, n, layers, kind, noise, r, out):
         k = i % block
         P[i] = 0.75 * p1 if k < n else 15 / 16 * p2 if k < n + links else gamma / 2 + z
     clean = np.prod(1 - P)
-    re, im, x, y = np.empty(D), np.empty(D), np.empty(D), np.empty(D)
-    run(a, n, layers, kind, re, im)
+    re, im, x, y = np.empty((D, 1)), np.empty((D, 1)), np.empty(D), np.empty(D)
+    run(a.reshape(-1, 1), n, layers, kind, re, im)
     cum, hit = np.cumsum(re ** 2 + im ** 2), np.empty(len(P), np.bool_)
     for t in range(len(out)):
         u = rand(r)
@@ -483,36 +563,31 @@ def noisy_shots(a, n, layers, kind, noise, r, out):
 
 @jit
 def measure(a, c, n, layers, kind, shots, mode, noise, r):
-    """Value as a device reports it. shots 0: exact. mode 0: ideal, 1: noisy, 2: coin flips in place of a device."""
-    if kind >= 2:
-        z = c[len(a)]
-        for k in range(len(a)):
-            z += c[k] * (np.tanh(a[k]) if kind == 2 else a[k])
-        return np.tanh(z)
+    """Value of one circuit as a device reports it, from `shots` bitstrings. mode: see evaluate()."""
+    D, v = 1 << n, 0.0
+    got = np.empty(max(shots, 1), np.int64)
     if mode == 1 and shots:
-        got, v = np.empty(shots, np.int64), 0.0
         noisy_shots(a, n, layers, kind, noise, r, got)
-        for i in got:
-            v += c[i]
-        return v / shots
-    D = 1 << n
-    p = np.empty(D)
-    if mode == 0:
-        re, im = np.empty(D), np.empty(D)
-        run(a, n, layers, kind, re, im)
-        p[:] = re ** 2 + im ** 2
-    elif mode == 1:
-        noisy_probabilities(a, n, layers, kind, noise, p)
     else:
-        p[:] = 1 / D
-    v = 0.0
-    if shots == 0:
-        for i in range(D):
-            v += p[i] * c[i]
-        return v
-    p = np.cumsum(p)
-    for _ in range(shots):
-        v += c[min(np.searchsorted(p, rand(r) * p[-1], side="right"), D - 1)]
+        p = np.empty(D)
+        if mode == 2:
+            p[:] = 1 / D
+        elif mode == 1:
+            noisy_probabilities(a, n, layers, kind, noise, p)
+        else:
+            re, im = np.empty((D, 1)), np.empty((D, 1))
+            run(a.reshape(-1, 1), n, layers, kind, re, im)
+            for i in range(D):
+                p[i] = re[i, 0] ** 2 + im[i, 0] ** 2
+        if shots == 0:
+            for i in range(D):
+                v += p[i] * c[i]
+            return v
+        p = np.cumsum(p)
+        for t in range(shots):
+            got[t] = min(np.searchsorted(p, rand(r) * p[-1], side="right"), D - 1)
+    for i in got:
+        v += c[i]
     return v / shots
 
 
@@ -524,16 +599,35 @@ def sample_circuits(angles, n, layers, kind, noise, rng, out):
 
 
 @jit
-def evaluate(s, W, c, n, layers, kind, shots, mode, noise, r):
-    rows, a, v = np.empty(32, np.int64), np.empty(W.shape[2]), 0.0
-    m = features(s, rows)
-    for e in range(len(W)):                         # the ensemble
-        a[:] = 0
-        for i in range(m):
-            for k in range(len(a)):
-                a[k] += W[e, rows[i], k]
-        v += measure(a, c[e], n, layers, kind, shots, mode, noise, r)
-    return v / len(W)
+def evaluate(boards, W, c, n, layers, kind, shots, mode, noise, r):
+    """Values of many boards [batch, 36] for their sides to move, averaged over the ensemble. shots 0: exact expectation.
+    mode 0: ideal, 1: noisy, 2: coin flips in place of a device, 3: ideal, but every angle rounded to a multiple of noise[0]
+    (with pi/2 only Clifford gates are left)."""
+    M, B, A = len(W), len(boards), W.shape[2]
+    a, rows = np.zeros((A, M * B)), np.empty(32, np.int64)
+    for b in range(B):
+        m = features(boards[b], rows)
+        for e in range(M):
+            for i in range(m):
+                w = W[e, rows[i]]
+                for k in range(A):
+                    a[k, e * B + b] += w[k]
+    if mode == 3:
+        a = np.round(a / noise[0]) * noise[0]
+    out = np.zeros(B)
+    if kind >= 2 or (shots == 0 and mode in (0, 3)):
+        scores = np.empty((c.shape[1], M * B))
+        for e in range(M):
+            for i in range(c.shape[1]):
+                scores[i, e * B:(e + 1) * B] = c[e, i]
+        v = exact_values(a, scores, n, layers, kind)
+    else:
+        v = np.empty(M * B)
+        for x in range(M * B):
+            v[x] = measure(a[:, x].copy(), c[x // B], n, layers, kind, shots, mode, noise, r)
+    for x in range(M * B):
+        out[x % B] += v[x] / M
+    return out
 
 
 # -- players --------------------------------------------------------------------------------------------------------
@@ -581,25 +675,34 @@ def pick(s, keys, checks, ply, out, n, who, W, c, qubits, layers, kind, shots, m
     200: the circuit looking at every reply as well."""
     if who == 0:
         return int(rand(r) * n), 0.0
-    best, choice, ties = -1e9, 0, 0
+    value, boards, asked = np.empty(n), np.empty((n, 36), np.int8), np.empty(n, np.int64)
+    m = 0
     for i in range(n):
         q = step(s, out[i, 0], out[i, 1], out[i, 2])
         end = repetition(keys, checks, ply, q)
         if end != 2:
-            v = -end * (1000.0 if who < 100 else 1.0)
+            value[i] = -end * (1000.0 if who < 100 else 1.0)
         elif who < 100:
-            v = -search(q, who - 1, -1e9, 1e9)
+            value[i] = -search(q, who - 1, -1e9, 1e9)
         elif not can_answer(q):
-            v = 1.0
+            value[i] = 1.0
         elif who == 100:
-            v = -evaluate(q, W, c, qubits, layers, kind, shots, mode, noise, r)
+            boards[m], asked[m] = q, i
+            m += 1
         else:
-            reply, v = np.empty((256, 3), np.int64), 1e9
-            for j in range(legal(q, reply)):
-                v = min(v, evaluate(step(q, reply[j, 0], reply[j, 1], reply[j, 2]), W, c, qubits, layers, kind, shots, mode, noise, r))
-        if v > best:
-            best, choice, ties = v, i, 1
-        elif v == best:
+            reply = np.empty((256, 3), np.int64)
+            k = legal(q, reply)
+            after = np.empty((k, 36), np.int8)
+            for j in range(k):
+                after[j] = step(q, reply[j, 0], reply[j, 1], reply[j, 2])
+            value[i] = evaluate(after, W, c, qubits, layers, kind, shots, mode, noise, r).min()
+    if m:
+        value[asked[:m]] = -evaluate(boards[:m], W, c, qubits, layers, kind, shots, mode, noise, r)
+    best, choice, ties = -1e9, 0, 0
+    for i in range(n):
+        if value[i] > best:
+            best, choice, ties = value[i], i, 1
+        elif value[i] == best:
             ties += 1
             if rand(r) * ties < 1:
                 choice = i
@@ -689,17 +792,28 @@ def _collect(S, plies, keys, checks, rng, steps, eps, max_ply, targets, W, c, n,
                 keys[g, 0], checks[g, 0] = key(START), False
 
 
+BLOCK = 32
+
+
 @pjit
 def _gradients(rows, y, weight, W, c, n, layers, kind, da, dc, err):
-    for i in prange(len(y)):
-        a = np.zeros(W.shape[1])
-        for f in rows[i]:
+    """Gradient of the weighted squared error, sample by sample."""
+    for g in prange((len(y) + BLOCK - 1) // BLOCK):
+        lo, hi = g * BLOCK, min(len(y), (g + 1) * BLOCK)
+        a = np.zeros((W.shape[1], hi - lo))
+        x, z = np.empty(a.shape), np.empty((len(c), hi - lo))
+        for i in range(lo, hi):
+            for f in rows[i]:
+                for k in range(len(a)):
+                    a[k, i - lo] += W[f, k]
+        v = gradients(a, c, n, layers, kind, x, z)
+        for i in range(lo, hi):
+            err[i] = v[i - lo] - y[i]
+            f = 2 * err[i] * weight[i] / len(y)
             for k in range(len(a)):
-                a[k] += W[f, k]
-        e = value_and_gradient(a, c, n, layers, kind, da[i], dc[i]) - y[i]
-        err[i] = e
-        da[i] *= 2 * e * weight[i] / len(y)
-        dc[i] *= 2 * e * weight[i] / len(y)
+                da[i, k] = f * x[k, i - lo]
+            for k in range(len(c)):
+                dc[i, k] = f * z[k, i - lo]
 
 
 @pjit

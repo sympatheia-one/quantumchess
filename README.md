@@ -1,26 +1,101 @@
 # quantumchess
 
-Two quantum circuits play chess against each other, and you can turn the noise up and watch the game fall apart.
+Two games, played by measuring small quantum circuits.
+
+- **Minishogi** (`quantumshogi`, 5 × 5 board): the player reads the whole board, taught itself from random angles, can go on
+  learning on the chip, and plays you. Start here. Paper: [`paper/minishogi.pdf`](paper/minishogi.pdf)
+- **Chess** (`quantumchess`): the move is chosen by interference, and you can turn the noise up and watch the game fall apart.
+  Paper: [`paper/paper.pdf`](paper/paper.pdf)
+
+Both run on an ideal simulator, on simulated IBM Heron noise, and through the same code on a real Heron (at most 155 qubits, plain
+jobs only, no session). **Neither has been run on a real QPU yet.** There is no speed-up in either.
+
+```bash
+python -m venv .venv && . .venv/bin/activate
+pip install -e '.[dev]'
+pytest
+```
+
+## Minishogi
+
+Open [`docs/shogi/index.html`](docs/shogi/index.html) to play in the browser, or:
+
+```bash
+quantumshogi play                                  # you against the trained circuit at Heron noise
+quantumshogi play --primed-on 0 runs/novice.json   # against the untrained one
+quantumshogi play --device sim:10 runs/noisy.json  # with ten times the errors
+quantumshogi oracle                                # the rules as a reversible circuit, checked on a position
+```
+
+Moves are typed as `b1b2`, promotion as `a4a5+`, drops as `P@c3`. The first player has capital letters.
+
+**How it works.** Each of the twelve pieces turns six qubits by learned angles that depend on its square, its kind and whether it is
+attacked or defended. The turns add up to one circuit per board. Every legal move gives a board; the board with the best measured
+value is played. Four such circuits vote.
+
+**How it learned.** It plays itself, looks one move ahead, and pulls each board's value towards what it saw there. It starts from
+random angles and knows only the rules. Six snapshots of this training ship in `src/quantumshogi/data`; `--primed-on` picks one.
+
+### On a real Heron
+
+Save your credentials once, on your own machine (never in this repository):
+
+```python
+from qiskit_ibm_runtime import QiskitRuntimeService
+QiskitRuntimeService.save_account(token="<API key>", instance="<instance CRN>")
+```
+
+```bash
+quantumshogi estimate --device ibm:least_busy                               # sizes and QPU time; submits nothing
+quantumshogi play runs/g1.json --device ibm:least_busy --confirm            # a real game, one job per move
+quantumshogi play runs/g1.json --move b1b2 --no-wait --confirm              # submit and leave; run again to collect
+quantumshogi learn runs/t1.json --device ibm:least_busy --updates 20 --confirm --out mine.npz
+quantumshogi play runs/g2.json --weights mine.npz                           # play against what it learned there
+```
+
+- A move is one job of about 140 circuits. We estimate 2 to 3 s of QPU time per move, so about a minute and a half for a game. The program prints the
+  real figure after every move; trust that.
+- A training update is one job of about 12 s. `--budget` stops either command after that many QPU seconds (900 for a game, 10800 for training).
+- Everything is kept in the file you name. Stop with Ctrl-C and run the same command again; no job is sent twice. `--retry` resubmits
+  jobs that failed.
+
+### Reproduce
+
+```bash
+python scripts/shogi_train.py prime                 # the shipped weights; about an hour on four cores
+python scripts/shogi_train.py arm "tanh layer"      # one control run; see --help for the others
+python scripts/shogi_studies.py ladder              # and noise, shots, mates, replies, fairy, stream, device, openings, rules
+python scripts/shogi_paper.py                       # figures and numbers of the paper
+python scripts/shogi_page.py                        # weights for the browser, checked against the Python
+```
+
+`fairy` needs the `fairy-stockfish` program and `rules` needs `pip install pyffish`.
+
+| Path | Content |
+|---|---|
+| `src/quantumshogi/rules.py` | the rules in plain Python |
+| `src/quantumshogi/net.py` | from a board to angles, the circuit in numpy and in Qiskit |
+| `src/quantumshogi/engine.py` | the player |
+| `src/quantumshogi/learn.py` | training on the device: play, targets and gradients in one job |
+| `src/quantumshogi/selfplay.py` | the same rules and circuit compiled with Numba, for training and studies |
+| `src/quantumshogi/oracle.py` | the rules as a 145-qubit reversible circuit |
+| `src/quantumshogi/match.py`, `cli.py` | resumable games, command line |
+
+## Chess
 
 - **Rules as an oracle.** A reversible circuit decides legality for all 4096 from/to pairs in superposition, checked against `python-chess`.
 - **Moves by interference.** Decisions are Grover steps over a few candidates, or samples from amplitudes that store legality and value. Without noise an illegal move has probability exactly 0.
 - **Quantum evaluation.** A 6-qubit data re-uploading circuit scores every candidate.
 - **Error detection.** Decisions can run on logical qubits of the [[4,2,2]] code.
-- **One code path** for ideal simulation, scaled Heron noise and real IBM hardware (at most 155 qubits).
 
-The paper with proofs, circuits and results is [`paper/paper.pdf`](paper/paper.pdf). [`docs/replay.html`](docs/replay.html) replays four games; open it in a browser.
+[`docs/replay.html`](docs/replay.html) replays four games; open it in a browser.
 
-## Install and play
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -e '.[dev]'
-
 quantumchess play --white ideal --black noisy:10 --html game.html   # live in the terminal, replay in the browser
 quantumchess play --white noisy:1 --black noisy:30 --kernel amplitude
 quantumchess play --white noisy:1 --black minimax2                  # against classical search
 quantumchess oracle --fen "<FEN>"                                   # the rules oracle on any position
-pytest
 ```
 
 | Player | Meaning |
@@ -35,14 +110,9 @@ pytest
 `--kernel duel422` (default) is the error-detected player. `amplitude` stores the whole policy in amplitudes; it is the more
 quantum and the more fragile one, so use it to see noise. `duel` is the bare version of `duel422`.
 
-## Run on an IBM Heron
+### Run it on an IBM Heron
 
-Save your credentials once, on your own machine (never in this repository):
-
-```python
-from qiskit_ibm_runtime import QiskitRuntimeService
-QiskitRuntimeService.save_account(token="<API key>", instance="<instance CRN>")
-```
+Save your credentials as shown above.
 
 **1. Check that the quantum effect survives.** One job per noise level, both queued together:
 
@@ -77,7 +147,7 @@ gate/measurement twirling are on. Job ids are written to `runs/ibm_jobs.jsonl`.
 
 This path is tested against IBM's simulated Heron backends and a mock job queue. **It has not yet been run on a real QPU.**
 
-## What is and is not quantum here
+### What is and is not quantum here
 
 It is not a stronger chess computer: a conventional engine beats it easily, there is no speed-up at this size, and the quantum
 evaluator performs the same as a linear model on the same features. On small devices a classical step evaluates the oracle before loading it.
@@ -89,7 +159,7 @@ The four-way search in the [[4,2,2]] code was run on IBM hardware by Pokharel an
 its use as a chess decision and an error budget. The player can also teach itself: `scripts/self_teach.py` starts from random weights, loads
 move, reply and outcome into one register, and learns from the shots whose flag says the line went well. Prior work is listed in the paper.
 
-## Layout
+### Layout
 
 | Path | Content |
 |---|---|

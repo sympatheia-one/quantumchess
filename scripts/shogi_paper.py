@@ -1,0 +1,340 @@
+"""Figures and every measured number of paper/minishogi.tex, from results/shogi_*.json.
+
+    python scripts/shogi_paper.py && (cd paper && pdflatex minishogi && pdflatex minishogi)
+"""
+import json
+import math
+import re
+from pathlib import Path
+
+import matplotlib
+
+matplotlib.use("Agg")
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.patches import Polygon, Rectangle, Wedge
+
+from quantumchess.devices import calibration
+from quantumshogi.engine import heron_noise
+from quantumshogi.learn import estimate, metered_seconds
+from quantumshogi.net import Net, checkpoints, features, primed
+from quantumshogi.rules import LETTERS, Game, Position
+from quantumshogi import selfplay as sp
+
+ROOT = Path(__file__).resolve().parents[1]
+R, OUT = ROOT / "results", ROOT / "paper/figures"
+BLUE, ORANGE, AQUA, INK, SOFT, RULE = "#257de0", "#f47230", "#00b894", "#191919", "#666666", "#dddddd"
+plt.rcParams.update({"font.size": 8.5, "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": SOFT,
+                     "axes.labelcolor": INK, "xtick.color": SOFT, "ytick.color": SOFT, "axes.grid": True, "grid.color": RULE,
+                     "grid.linewidth": 0.6, "axes.axisbelow": True, "legend.frameon": False, "lines.linewidth": 1.8,
+                     "lines.markersize": 5, "pdf.fonttype": 42, "axes.titlesize": 9, "axes.titlelocation": "left"})
+MACROS = {}
+load = lambda name: json.loads((R / f"shogi_{name}.json").read_text())
+
+
+def macro(name, value):
+    MACROS[name] = str(value).replace(",", "{,}") if re.fullmatch(r"[\d,]+", str(value)) else str(value)
+
+
+pct = lambda x, d=0: f"{100 * x:.{d}f}\\%"
+short = lambda n: "0" if n == 0 else f"{n / 1e3:.0f}k" if n < 1e6 else f"{n / 1e6:.1f}M"
+
+
+def save(fig, name):
+    fig.savefig(OUT / f"{name}.pdf", bbox_inches="tight")
+    fig.savefig(OUT / f"{name}.png", bbox_inches="tight", dpi=180)
+    plt.close(fig)
+
+
+def circuit_figure():
+    net, g = primed(), Game()
+    for m in ("d1c2", "b5c4", "c1d2", "d5d4"):
+        g.push(g.now.parse(m))
+    p = g.now
+    rows, W, piece = features(p), net.W[0], 12                  # the bishop on c2
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.75), gridspec_kw=dict(width_ratios=[1, 2.1], wspace=0.08))
+    for a in (ax, bx):
+        a.axis("off")
+        a.set_aspect("equal")
+    order = 0
+    for s, c in enumerate(p.board):
+        r, f = divmod(s, 5)
+        ax.add_patch(Rectangle((f, r), 1, 1, fc="white", ec=SOFT, lw=0.8))
+        if not c:
+            continue
+        order += 1
+        if LETTERS[c if c < 11 else c - 10] == "B" and c < 11:
+            chosen = W[rows[order - 1]]
+            ax.add_patch(plt.Circle((f + 0.5, r + 0.5), 0.48, fill=False, ec=ORANGE, lw=1.6))
+        up = 1 if c < 11 else -1
+        shape = np.array([[0, .36], [.27, .2], [.33, -.34], [-.33, -.34], [-.27, .2]]) * [1, up] + [f + .5, r + .5]
+        ax.add_patch(Polygon(shape, fc="#f3f3f3" if c < 11 else "#cfcfcf", ec=INK, lw=0.8))
+        ax.text(f + .5, r + .5 - .03 * up, LETTERS[c if c < 11 else c - 10], ha="center", va="center", rotation=0 if c < 11 else 180, fontsize=9)
+    ax.set(xlim=(-0.1, 5.1), ylim=(-0.5, 5.1))
+    ax.text(2.5, -0.35, "side to move: light pieces", ha="center", va="center", color=SOFT, fontsize=7.5)
+    total = W[rows].sum(0)
+    for q in range(6):
+        y = 5 - q
+        bx.plot([-0.7, 9.6], [y, y], color=SOFT, lw=0.8, zorder=0)
+        bx.text(-0.95, y, f"$q_{q}$", ha="center", va="center")
+        bx.add_patch(Rectangle((9.6, y - .3), .75, .6, fc="white", ec=SOFT, lw=0.8))
+        bx.add_patch(matplotlib.patches.Arc((9.97, y - .12), .45, .4, theta1=0, theta2=180, color=INK, lw=0.8))
+        bx.plot([9.97, 10.15], [y - .12, y + .2], color=INK, lw=0.8)
+        for k in range(7):
+            x = k * 1.15 + (k // 2) * 0.55
+            a, u = total[6 * k + q], chosen[6 * k + q]
+            bx.add_patch(plt.Circle((x, y), 0.4, fc="white", ec=SOFT, lw=0.8))
+            deg = np.degrees([u, 0]) if u > 0 else np.degrees([0, u])
+            bx.add_patch(Wedge((x, y), 0.4, 90 - deg[0], 90 - deg[1], fc=ORANGE, ec="none"))
+            bx.plot([x, x + .37 * math.sin(a)], [y, y + .37 * math.cos(a)], color=INK, lw=1.3)
+    for l in range(3):
+        for q in range(5):
+            x = (2 * l + 1) * 1.15 + l * 0.55 + (.62 if q % 2 == 0 else .8)
+            bx.plot([x, x], [5 - q, 4 - q], color=BLUE, lw=1.1, marker="o", ms=2.6)
+    for k in range(7):
+        bx.text(k * 1.15 + (k // 2) * 0.55, 5.72, "$R_Y$" if k % 2 == 0 else "$R_Z$", ha="center")
+    bx.set(xlim=(-1.2, 10.5), ylim=(-0.55, 6))
+    save(fig, "shogi_circuit")
+
+
+def stream_figure():
+    d = load("stream")
+    s = d["sampled"]
+    x = [r["draws"] for r in s]
+    fig, ax = plt.subplots(figsize=(4.4, 2.7))
+    for key, colour, label in (("frozen", ORANGE, "one draw for all shots"), ("fresh", BLUE, "every shot draws again")):
+        ax.loglog(x, [r[key] for r in s], marker="o", color=colour, label=label)
+        slope = np.polyfit(np.log(x[-3:]), np.log([r[key] for r in s][-3:]), 1)[0]
+        ax.annotate(f"slope {slope:.2f}", (x[-2], s[-2][key]), xytext=(4, 6), textcoords="offset points", color=INK, fontsize=8)
+        macro(f"slope{key.capitalize()}", f"{slope:.2f}")
+    ax.loglog(x, [r["bound"] for r in s], color=SOFT, ls="--", lw=1.2, label="bound of the theorem")
+    ax.set_xticks(x, x)
+    ax.minorticks_off()
+    ax.set(xlabel="random draws $T$ per angle", ylabel="error of the value")
+    ax.legend(loc="upper right")
+    save(fig, "shogi_stream")
+    e = d["experience"]
+    macro("streamLoose", f"{s[-1]['bound'] / s[-1]['fresh']:.0f}")
+    macro("expSteps", f"{e['steps']:,}")
+    macro("expErr", f"{{{math.ceil(math.log10(e['error']))}}}")
+    macro("expTypical", f"{e['typical_rotation']:.4f}")
+    assert all(r["holds"] for r in s) and d["order_error"] < 1e-12
+
+
+def learning_figure():
+    lad, mat, log = load("ladder"), load("mates"), load("priming")
+    n = len(lad["positions"])
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.7), gridspec_kw=dict(wspace=0.28))
+    elo = [lad["elo"][f"round {i}"] for i in range(n)]
+    ax.plot(range(n), elo, marker="o", color=BLUE)
+    for i in (0, n - 1):
+        ax.annotate(f"{elo[i]:.0f}", (i, elo[i]), xytext=(0, 7), textcoords="offset points", ha="center")
+    for name, label in (("random", "random mover"), ("greedy", "greedy for material"), ("search 2", "search, 2 plies"), ("search 3", "search, 3 plies")):
+        ax.axhline(lad["elo"][name], color=SOFT, lw=1, ls="--")
+        ax.text(n - 0.72, lad["elo"][name], label, va="center", color=SOFT, fontsize=7.5)
+    ax.set_xticks(range(n), [short(x) for x in lad["positions"]])
+    ax.set(title="Rating (Elo)", xlabel="self-play positions seen", ylim=(min(elo + [0]) - 60, max(max(elo), lad["elo"]["search 3"]) + 130))
+    players = [f"round {i}" for i in range(n)]
+    y = [mat["players"][p]["found"] for p in players]
+    bx.errorbar(range(n), y, [mat["players"][p]["ci"] for p in players], marker="o", color=BLUE, elinewidth=1)
+    bx.axhline(mat["chance"], color=SOFT, lw=1, ls="--")
+    bx.text(n - 1, mat["chance"] - 0.012, "a random move", ha="right", va="top", color=SOFT, fontsize=7.5)
+    bx.set_xticks(range(n), [short(x) for x in lad["positions"]])
+    bx.set(title="Mates in three plies found", xlabel="self-play positions seen", ylim=(0, max(y) + 0.12))
+    bx.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, 0))
+    save(fig, "shogi_learning")
+    first, last = log[0], log[-1]
+    macro("nPositions", f"{last['positions'] / 1e6:.1f} million")
+    macro("eloGain", f"{round(elo[-1] - elo[0], -1):.0f}")
+    macro("sTwoStart", pct(first["search 2"])), macro("sTwoEnd", pct(last["search 2"]))
+    macro("sGreedyStart", pct(first["greedy"])), macro("sGreedyEnd", pct(last["greedy"]))
+    macro("sRandomStart", pct(first["random"]))
+    macro("mateStart", pct(y[0])), macro("mateEnd", pct(y[-1])), macro("mateChance", pct(mat["chance"])), macro("mateN", mat["positions"])
+    three, two = mat["players"]["search 3"]["found"], mat["players"]["search 2"]["found"]
+    macro("mateSearch", f"The two material searches, which count pieces two and three plies ahead and would need a fourth to see that the king has no move, find {pct(two)} and {pct(three)}.")
+    macro("resultsSentence", f"In 1000 games each it scores {pct(last['random'], 1)} against the random mover, {pct(last['greedy'], 1)} against the greedy one, "
+          f"{pct(last['search 2'], 1)} against a two-ply and {pct(last['search 3'], 1)} against a three-ply material search; it started from {pct(first['random'], 1)}, "
+          f"{pct(first['greedy'], 1)}, {pct(first['search 2'], 1)} and {pct(first['search 3'], 1)}.")
+
+
+def arms_figure():
+    rows = [json.loads(line) for line in (R / "shogi_arms.jsonl").read_text().splitlines()]
+    arms = {}
+    for r in rows:
+        arms.setdefault(r["arm"], []).append(r["log"])
+    final = lambda a, k="search 2": np.array([log[-1][k] for log in arms[a]])
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 3.1), gridspec_kw=dict(wspace=0.62))
+    shown = [("circuit", BLUE, "circuit"), ("tanh layer", ORANGE, "tanh layer"), ("coin labels", AQUA, "coin-flip labels")]
+    for name, colour, label in shown:
+        x = [m["positions"] for m in arms[name][0]]
+        y = np.array([[m["search 2"] for m in log] for log in arms[name]])
+        ax.fill_between(range(len(x)), y.min(0), y.max(0), color=colour, alpha=0.18, lw=0)
+        ax.plot(range(len(x)), y.mean(0), marker="o", color=colour, label=label)
+    ax.set_xticks(range(len(x)), [short(v) for v in x])
+    ax.set(title="Score against the two-ply search", xlabel="self-play positions seen", ylim=(0, 1))
+    ax.legend(loc="upper left")
+    names = ["ensemble 4", "ensemble 2", "circuit", "no CZ", "tanh layer", "linear", "8 qubits", "4 qubits", "2 qubits", "1 layer", "coin device", "coin labels"]
+    labels = {"circuit": "circuit (6 qubits, 3 layers)", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "coin-flip device", "coin labels": "coin-flip labels"}
+    for i, a in enumerate(names[::-1]):
+        v = final(a)
+        bx.barh(i, v.mean(), height=0.62, color=BLUE if a == "circuit" else "#a9c9ee")
+        bx.plot(v, [i] * len(v), "o", ms=3.4, color=INK)
+    bx.set_yticks(range(len(names)), [labels.get(a, a) for a in names[::-1]], color=INK)
+    bx.grid(axis="y", visible=False)
+    bx.set(title="Final score, all variants", xlim=(0, 1), xlabel="against the two-ply search")
+    save(fig, "shogi_arms")
+    say = lambda a, k="search 2": f"{pct(final(a, k).mean())}"
+    macro("armSeeds", {3: "three", 2: "two"}.get(min(map(len, arms.values())), min(map(len, arms.values()))))
+    macro("armCoinLabels", say("coin labels", "greedy")), macro("armCoinLabelsTwo", say("coin labels")), macro("armCoinDeviceTwo", say("coin device"))
+    macro("armUntrainedTwo", pct(np.mean([log[0]["search 2"] for log in arms["circuit"]])))
+    summary = {a: dict(mean=float(final(a).mean()), runs=final(a).round(3).tolist(), greedy=float(final(a, "greedy").mean())) for a in arms}
+    for a, v in summary.items():
+        print(f"{a:12s} {v['mean']:.3f} {v['runs']} greedy {v['greedy']:.3f}")
+    for name in arms:
+        macro("arm" + "".join(w.capitalize() for w in name.replace("2", "two").replace("4", "four").replace("8", "eight").replace("1", "one").split()) + "Mean", say(name))
+
+
+def noise_figure():
+    noise, shots = load("noise"), load("shots")
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.7), gridspec_kw=dict(wspace=0.25), sharey=True)
+    for a, data, x in ((ax, noise, [f"×{r['noise']}" if r["noise"] != "coin" else "coin" for r in noise]), (bx, shots, [r["shots"] or "∞" for r in shots])):
+        for key, colour, label in (("greedy", AQUA, "against greedy"), ("search 2", BLUE, "against two-ply search"), ("itself", ORANGE, "against itself, exact")):
+            if key in data[0]:
+                a.errorbar(range(len(data)), [r[key]["score"] for r in data], [r[key]["ci"] for r in data], marker="o", color=colour, label=label, elinewidth=1)
+        a.set_xticks(range(len(data)), x)
+        a.set_ylim(0, 1.04)
+    ax.set(xlabel="error rates relative to Heron r3", ylabel="score", title="Noise")
+    bx.set(xlabel="shots per circuit, at Heron noise", title="Shots")
+    ax.legend(loc="lower left", fontsize=7.5)
+    save(fig, "shogi_noise")
+    at = {r["noise"]: r for r in noise}
+    macro("noiseExactBig", pct(at[0]["search 2"]["score"]))
+    macro("noiseZero", pct(at[0]["search 2"]["score"])), macro("noiseOne", pct(at[1]["search 2"]["score"]))
+    macro("noiseOneShare", pct(at[1]["search 2"]["score"] / at[0]["search 2"]["score"]))
+    q = []
+    p1, p2, g, lam, ro = heron_noise(1)
+    z = (1 - np.sqrt(1 - g) * (1 - lam)) / 2 - g / 4
+    macro("faultProb", f"{1 - (1 - .75 * p1) ** 24 * (1 - 15 / 16 * p2) ** 15 * (1 - g / 2 - z) ** 18 * (1 - ro) ** 6:.3f}")
+    net = primed()
+    boards = [Position().push(m).push(k) for m in Position().legal_moves for k in Position().push(m).legal_moves[:6]]
+    exact = net.values(boards)
+    for k, name in ((1, "One"), (10, "Ten")):
+        noisy, out = [], np.empty(64)
+        for a in net.angles(boards).transpose(1, 0, 2):
+            v = 0
+            for e in range(net.members):
+                sp.noisy_probabilities(a[e].astype(float), 6, 3, 0, heron_noise(k), out)
+                v += out @ net.c[e] / net.members
+            noisy.append(v)
+        macro(f"slope{name}", f"{np.polyfit(exact, noisy, 1)[0]:.2f}")
+        macro(f"corr{name}", f"{np.corrcoef(exact, noisy)[0, 1]:.3f}")
+    for r in noise:
+        print("noise", r["noise"], {k: round(v["score"], 3) for k, v in r.items() if k != "noise"})
+    for r in shots:
+        print("shots", r["shots"], round(r["itself"]["score"], 3), round(r["search 2"]["score"], 3))
+
+
+def device_figure():
+    main, coin = load("device_main"), load("device_coin")
+    fig, ax = plt.subplots(figsize=(4.6, 2.8))
+    ends = []
+    for d, style in ((main, "-"), (coin, "--")):
+        x = [r["seconds"] / 60 for r in d["log"]]
+        for key, colour, label in (("greedy", AQUA, "against greedy"), ("search 2", BLUE, "against two-ply search")):
+            ax.plot(x, [r[key]["score"] for r in d["log"]], style, color=colour, marker="o" if style == "-" else None, ms=3.5,
+                    label=label + ("" if style == "-" else ", coin-flip chip"))
+    ax.set(xlabel="processor time (minutes)", ylabel="score", ylim=(0, 1.04), xlim=(0, None))
+    ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=7.5)
+    save(fig, "shogi_device")
+    a, b, c = main["log"][0], main["log"][-1], coin["log"][-1]
+    macro("devStart", pct(a["greedy"]["score"])), macro("devEnd", pct(b["greedy"]["score"]))
+    macro("devStartTwo", pct(a["search 2"]["score"])), macro("devEndTwo", pct(b["search 2"]["score"]))
+    macro("devFrom", f"{main['start']:,}".replace(",", "{,}")), macro("devUpdates", b["update"]), macro("devPerUpdate", f"{b['seconds'] / b['update']:.0f}")
+    macro("devControlSentence", f"With a coin-flip chip the same training ends at {pct(c['greedy']['score'])} and {pct(c['search 2']['score'])}.")
+
+
+def hardware_figure():
+    """The real chip next to a simulation with the error rates of that chip on that day."""
+    chips = [c for c in ("ibm_kingston", "ibm_fez") if (R / f"shogi_hw_values_{c}.json").exists()]
+    real, sim = ({c: load(f"hw_values_{pre}{c}")["runs"] for c in chips} for pre in ("", "sim1"))
+    main = chips[0]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.9), gridspec_kw=dict(wspace=0.3))
+    ex, me = np.array(real[main][0]["exact"]), np.array(real[main][0]["measured"])
+    lim = 1.05 * max(abs(ex).max(), abs(me).max())
+    ax.plot([-lim, lim], [-lim, lim], color=SOFT, lw=1, ls="--")
+    ax.plot(ex, me, "o", ms=3, color=BLUE, alpha=0.55, mew=0)
+    ax.text(0.03, 0.97, "dashed: perfect agreement", transform=ax.transAxes, va="top", color=SOFT, fontsize=7.5)
+    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="exact value of the circuit", ylabel="measured value", title=f"One job on {main}")
+    for c, colour in zip(chips, (BLUE, ORANGE)):
+        x = [r["fold"] for r in real[c]]
+        bx.plot(x, [r["slope"] for r in real[c]], "o-", color=colour, label=f"{c}")
+        bx.plot(x, [r["slope"] for r in sim[c]], "s--", color=colour, mfc="white", lw=1.2, label=f"{c}, simulated")
+    bx.set_xticks(x)
+    bx.set(xlabel="CZ gates in place of each CZ", ylabel="slope, measured against exact", ylim=(0, 1.08), title="How much of the signal is left")
+    bx.legend(loc="lower left", fontsize=7.5)
+    save(fig, "shogi_hardware")
+    names = {f"hw{'Real' if d is real else 'Sim'}": d for d in (real, sim)}
+    for tag, d in names.items():
+        one = d[main][0]
+        macro(tag + "Slope", f"{one['slope']:.2f}"), macro(tag + "Corr", f"{one['correlation']:.3f}")
+        macro(tag + "Rms", f"{one['rms']:.3f}"), macro(tag + "ShotNoise", f"{one['shot_noise']:.3f}"), macro(tag + "BoardCorr", f"{one['board_correlation']:.3f}")
+        macro(tag + "SlopeFive", f"{d[main][-1]['slope']:.2f}"), macro(tag + "CorrFive", f"{d[main][-1]['correlation']:.2f}")
+    macro("hwCircuits", len(ex)), macro("hwShots", real[main][0]["shots"])
+    g, h, c = load("hw_games_ibm_kingston"), load("hw_games_sim1ibm_kingston"), load("hw_games_coin")
+    macro("hwGames", g["games"]), macro("hwDecisions", g["decisions"]), macro("hwBoards", f"{g['boards']:,}".replace(",", "{,}")), macro("hwGameMinutes", f"{g['seconds'] / 60:.1f}")
+    for tag, d in (("hwReal", g), ("hwSim", h), ("hwCoin", c)):
+        macro(tag + "Score", pct(d["score"])), macro(tag + "ScoreCi", f"{100 * d['ci']:.0f}"), macro(tag + "Same", pct(d["same_move"])), macro(tag + "Regret", f"{d['regret']:.3f}")
+    l = load("hw_learn_ibm_kingston")
+    runs = {tag: [load(f.stem[6:]) for f in sorted(R.glob(f"shogi_hw_learn_{pat}*.json"))] for tag, pat in (("Sim", "sim1ibm_kingston"), ("Coin", "coin"))}
+    macro("hwUpdates", l["updates"]), macro("hwLearnMinutes", f"{l['seconds'] / 60:.1f}"), macro("hwLearnPositions", f"{l['positions']:,}".replace(",", "{,}"))
+    macro("hwSimSeeds", len(runs["Sim"])), macro("hwCoinSeeds", len(runs["Coin"]))
+    for key, k in (("Random", "random"), ("Greedy", "greedy")):
+        macro(f"hwBefore{key}", pct(l["before"][k]["score"])), macro(f"hwAfter{key}", pct(l["after"][k]["score"]))
+        for tag, group in runs.items():
+            v = [x["after"][k]["score"] for x in group]
+            macro(f"hw{tag}{key}", f"{100 * min(v):.0f} to {pct(max(v))}")
+            print("chip training", tag, k, sorted(round(x, 3) for x in v), "chip", l["after"][k]["score"], "before", l["before"][k]["score"])
+    macro("hwDuel", pct(l["duel"]["score"]))
+    for tag, group in runs.items():
+        v = [x["duel"]["score"] for x in group]
+        macro(f"hw{tag}Duel", f"{100 * min(v):.0f} to {pct(max(v))}")
+    jobs, total = [], 0
+    for label, name in [("Values, CZ \\times 1, 3, 5".replace("\\times 1", "$\\times1$"), f"hw_values_{c}") for c in chips] + [("Games", "hw_games_ibm_kingston"), ("Training", "hw_learn_ibm_kingston")]:
+        d = load(name)
+        runs = d.get("runs", [d])
+        n, sec = sum(len(r["jobs"]) for r in runs), sum(r["seconds"] for r in runs)
+        circuits = sum(len(r["exact"]) for r in runs) if "runs" in d else 4 * d["boards"] if "decisions" in d else d["circuits"]
+        copies = runs[0]["layout"][0][0][1] if "layout" in runs[0] else d["copies"]
+        jobs.append(f"{label} & \\texttt{{{runs[0]['device'].split(':')[1].split('+')[0]}}} & {n} & {copies} & {circuits:,} & {sec:.0f}\\\\\n".replace("_", "\\_"))
+        total += sec
+    macro("hwMinutes", f"{total / 60:.0f}")
+    (ROOT / "paper/shogi_jobs.tex").write_text("".join(jobs))
+    cal = [("Heron r3, Pittsburgh snapshot", calibration("FakePittsburgh"))]
+    cal += [(f"Heron r2, \\texttt{{{c}}}, ".replace("_", "\\_") + json.loads((R / f"calibration_{c}.json").read_text())["date"][:10], json.loads((R / f"calibration_{c}.json").read_text())) for c in chips]
+    (ROOT / "paper/shogi_calibration.tex").write_text("".join(
+        f"{n} & {100 * c['cz']:.2f}\\% & {100 * c['sx']:.3f}\\% & {100 * c['readout']:.2f}\\% & {1e6 * c['t1']:.0f} \\textmu s & {1e6 * c['t2']:.0f} \\textmu s\\\\\n" for n, c in cal))
+
+
+def rest():
+    m = load("magic")
+    for name, key in (("Exact", "exact"), ("Half", "pi/2"), ("Quarter", "pi/4"), ("Eighth", "pi/8")):
+        macro("cliff" + name, pct(m["games"][key]["search 2"]["score"]))
+    macro("magicMean", f"{m['magic']:.1f}"), macro("magicHaar", f"{m['magic_haar']:.1f}"), macro("entMean", f"{m['entanglement']:.2f}")
+    assert abs(m["magic_clifford"]) < 1e-9
+    o = load("rules")
+    macro("orQubits", o["qubits"]), macro("orWork", o["work"]), macro("orGates", f"{o['gates']:,}"), macro("orPositions", f"{o['positions']:,}")
+    macro("orAnswers", f"{o['answers'] / 1e6:.1f}"), macro("orDrops", o["drop_mates"]), macro("orToffoli", f"{o['toffolis'] / 1e6:.1f}")
+    assert o["wrong"] == o["pyffish_differs"] == 0
+    net = primed()
+    macro("nParams", f"{net.W[0].size + net.c[0].size:,}".replace(",", "{,}"))
+    s = metered_seconds(35 * net.members, 256, 19)
+    macro("moveSeconds", f"{s:.1f}"), macro("gameMinutes", f"{30 * s / 60:.1f}"), macro("shotCost", f"{256 * 0.27 / 19:.1f}")
+
+
+if __name__ == "__main__":
+    circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), hardware_figure(), rest()
+    for name, text in json.loads((ROOT / "paper/minishogi_sentences.json").read_text()).items():
+        macro(name, text)
+    used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
+    (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))
+    print(len(MACROS), "numbers; unused:", sorted(set(MACROS) - used))

@@ -317,7 +317,7 @@ All positions come from one generator that mixes engine moves with random ones, 
 \texttt{ibm\_pittsburgh}, which has separate errors for every qubit. P(good) for eight candidates and $k=2$ is \fakeAmp{} there, and the duel error is \fakeDuel{} bare and \fakeCode{} encoded. These are better than our numbers because the compiler gets to pick good qubits.
 
 \section{Running it on a Heron processor}\label{sec:hw}
-Circuits use at most 6 qubits, so 17 copies of the evaluator run side by side on 102 of the 155 allowed qubits. One move takes 3{,}000 to $10^4$ shots in about five jobs, each depending on the last. We apply XY4 dynamical decoupling and gate and measurement
+Circuits use at most 6 qubits, so 17 to 19 copies of the evaluator, depending on the machine, run side by side on 102 to 114 of the 155 allowed qubits. One move takes 3{,}000 to $10^4$ shots in about five jobs, each depending on the last. We apply XY4 dynamical decoupling and gate and measurement
 twirling. Noise can be turned \emph{up} on hardware by replacing each CZ with three or five.
 
 Our predictions, tested by one command (\texttt{quantumchess prove}) with two jobs: (i) P(good) at $n=3$, $k=2$ lies between \ampHeronThree{} and \fakeAmp{} on r3; (ii) encoded duels beat bare ones several times over; (iii) both get worse with folding.

@@ -64,12 +64,12 @@ if __name__ == "__main__":
     ap.add_argument("--positions", type=int)
     o = ap.parse_args()
     if o.what == "arm":
-        n = o.positions or 1_280_000
+        n = o.positions or 640_000
         log = train(n, [0, *(n // 16 * 2 ** k for k in range(5))], 100 + o.seed, **ARMS[o.arm])
         with open(ROOT / "results/shogi_arms.jsonl", "a") as f:
             f.write(json.dumps(dict(arm=o.arm, seed=o.seed, log=log)) + "\n")
     else:
-        n = o.positions or 10_240_000
+        n = o.positions or 5_120_000
         DATA.mkdir(exist_ok=True)
         log = train(n, [0, *(n // 256 * 4 ** k for k in range(5))], o.seed, games=1000, members=4,
                     on_mark=lambda seen, net: net.save(DATA / f"primed_{seen:09d}.npz"))

@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "quantumchess"
 version = "0.1.0"
-description = "Two quantum circuits play chess: a reversible rules oracle, a quantum value network and noise you can turn up"
+description = "Quantum circuits that play minishogi and chess: rules oracles, self-play learning, and noise you can turn up"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = ["qiskit>=2.6,<3", "qiskit-aer>=0.18", "qiskit-ibm-runtime>=0.52", "chess>=1.11", "numpy>=2", "numba>=0.61"]

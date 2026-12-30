@@ -4,3 +4,5 @@ __pycache__/
 runs/
 *.npz
 .pytest_cache/
+!src/quantumshogi/data/*.npz
+!results/*.npz

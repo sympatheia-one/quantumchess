@@ -5,7 +5,9 @@ runs about two dozen of them side by side. `replies=k` spends a second job on al
 """
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import numpy as np
 
@@ -119,25 +121,28 @@ class QuantumPlayer:
 
 
 # -- a fast stand-in for the chip -------------------------------------------------------------------------------------
-def heron_noise(scale: float = 1.0, snapshot: str = "FakePittsburgh", n: int = 6) -> np.ndarray:
-    """The five numbers of selfplay.noisy_probabilities from a Heron calibration, all error rates times `scale`."""
-    cal = calibration(snapshot)
-    t1, t2, cz = cal["t1"] / scale, min(cal["t2"] / scale, 2 * cal["t1"] / scale), cal["durations"]["cz"]
+def heron_noise(scale: float = 1.0, snapshot: str = "FakePittsburgh", n: int = 6, fold: int = 1) -> np.ndarray:
+    """The five numbers of selfplay.noisy_probabilities from a Heron calibration, all error rates times `scale`.
+    `snapshot` is a class of qiskit-ibm-runtime or a JSON file with medians; `fold` repeats every CZ, as on hardware."""
+    cal = json.loads(Path(snapshot).read_text()) if snapshot.endswith(".json") else calibration(snapshot)
+    t1, t2, cz = cal["t1"] / scale, min(cal["t2"] / scale, 2 * cal["t1"] / scale), cal["durations"]["cz"] * fold
     idle = cz * 2 / n                                       # the two end qubits wait during one of two CZ rounds
     keep = np.exp(-idle / t2) / np.sqrt(np.exp(-idle / t1))
-    return np.array([1 - (1 - min(1, 2 * scale * cal["sx"])) ** 2, min(1, 4 / 3 * scale * cal["cz"]),
+    return np.array([1 - (1 - min(1, 2 * scale * cal["sx"])) ** 2, 1 - (1 - min(1, 4 / 3 * scale * cal["cz"])) ** fold,
                      1 - np.exp(-idle / t1), 1 - keep, min(0.5, scale * cal["readout"])])
 
 
 @dataclass
 class FastDevice(Device):
-    """Simulates board circuits only, in compiled Python: `sim:K` is Heron noise times K, `sim:0` has none."""
+    """Simulates board circuits only, in compiled Python: `sim:K` is Heron noise times K, `sim:0` has none,
+    `sim:1@results/calibration_ibm_fez.json` has the error rates of that file."""
     noise: float = 1.0
+    snapshot: str = "FakePittsburgh"
     seed: int = 0
 
     def __post_init__(self):
         self._rng = np.random.default_rng(self.seed)
-        self._noise = heron_noise(self.noise) if self.noise else selfplay.IDEAL
+        self._noise = heron_noise(self.noise, self.snapshot, fold=self.fold) if self.noise else selfplay.IDEAL
 
     def _run(self, jobs, shots):
         out = []
@@ -153,5 +158,7 @@ def open_player_device(spec: str, *, seed=0, max_execution_time=300) -> Device:
     """`sim:K`, or anything quantumchess.devices understands: ideal, noisy:K, coin, fake:NAME, ibm:NAME."""
     kind, _, arg = spec.partition(":")
     if kind == FAST:
-        return FastDevice(spec, noise=float(arg or 1), seed=seed)
+        arg, _, fold = arg.partition("+fold")
+        arg, _, snapshot = arg.partition("@")
+        return FastDevice(spec, int(fold or 1), noise=float(arg or 1), snapshot=snapshot or "FakePittsburgh", seed=seed)
     return open_device(spec, seed=seed, max_execution_time=max_execution_time)
