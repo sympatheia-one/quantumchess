@@ -12,7 +12,7 @@
 \author{Stefan Grossmann}\date{December 2026}
 \begin{document}\maketitle
 \begin{abstract}\noindent
-Chess does not fit on a 156-qubit chip. Minishogi, the $5\times5$ version of Japanese chess, does. We give a reversible circuit for its complete rules with \orQubits{} qubits, and a player that evaluates positions with
+Minishogi is sh\=ogi, or Japanese chess, on a $5\times5$ board: a real game, yet small enough for a 156-qubit chip. We give a reversible circuit for its complete rules with \orQubits{} qubits, and a player that evaluates positions with
 six-qubit circuits, one per legal move. Each of the twelve pieces turns every qubit by a learned angle. These turns add up, so a board is a stream of small rotations, and so is everything the player has ever learned:
 we prove that the circuit after training equals the untrained circuit followed by one tiny rotation per past experience. The player starts from random angles, knows only the rules, and improves by playing itself.
 Over \nPositions{} positions its rating rises by \eloGain{} Elo. Against a two-ply material search it goes from \sTwoStart{} of the points to \sTwoEnd, and it learns to win \wonEnd{} of the games in which it has a forced mate in three plies, up from \wonStart, although it looks only one move
@@ -41,10 +41,10 @@ Our thanks go to IBM Quantum for free access to its machines, and to the Qiskit 
 \noindent The pawn is the weakest piece on the board, and yet there is no attack and no defence without it. This paper, too, is built from small pieces: circuits of six qubits, and thousands of tiny rotations, one for each thing the player has learned. None of them amounts to much alone. Together they play sh\=ogi.
 
 \section{Introduction}
-In an earlier paper~\cite{chess} we let small quantum circuits choose chess moves. The board was the trouble. The rules of chess took 555 logical qubits, so on a real device a laptop had to apply them, and the
-evaluator saw six numbers computed by hand. Here we start over with a game that is small enough to do properly.
+Board games are a good place to test a learning machine. The rules are exact, the score is not a matter of opinion, and a random mover shows at once what no understanding looks like. For a quantum computer of today the difficulty is size: a position has to fit on the chip, all of it, and not just a few numbers computed from it by hand. So we looked for a game that is
+small enough to do properly and still worth playing.
 
-Minishogi is played on 25 squares. Each side has a king, a gold, a silver, a bishop, a rook and a pawn. Captured pieces change sides and can be dropped back on the board, so the game does not run dry the way chess does:
+Minishogi is played on 25 squares. Each side has a king, a gold, a silver, a bishop, a rook and a pawn. Captured pieces change sides and can be dropped back on the board, so the game never runs dry:
 there are always exactly twelve pieces. About $2.4\times10^{18}$ positions can be reached~\cite{ishii}, and we know of no complete solution. It is a real game with a real following, and a beginner can learn it in ten minutes.
 
 We ask three questions. Can a quantum circuit read the whole board, not a summary of it? Can it learn the game with nobody telling it what a rook is worth? And can the learning go on inside the 180 minutes of processor time per
@@ -360,7 +360,6 @@ Experiment & Machine & Jobs & Copies & Circuits & Seconds\\\midrule
 Simulated results repeat exactly for a given seed, whatever the number of threads. Results from the chip do not, which is why the raw bitstrings are stored.
 
 \begin{thebibliography}{99}\small
-\bibitem{chess} S.~Grossmann, \emph{How to play chess by interference on a noisy quantum computer}, \texttt{paper/paper.pdf} in the same repository (2026).
 \bibitem{erdos} N.~Sothanaphan, \emph{Resolution of Erd\H{o}s Problem \#728: a writeup of Aristotle's Lean proof}, arXiv:2601.07421 (2026).
 \bibitem{unitdistance} N.~Alon, T.~F.~Bloom, W.~T.~Gowers, D.~Litt, W.~Sawin, A.~Shankar, J.~Tsimerman, V.~Wang, M.~Matchett Wood, \emph{Remarks on the disproof of the unit distance conjecture}, arXiv:2605.20695 (2026).
 \bibitem{banks} W.~D.~Banks, \emph{The Alp\"oge--Claude proof of the Riemann hypothesis}, arXiv:2612.09198 (2026).
