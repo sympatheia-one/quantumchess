@@ -372,7 +372,7 @@ def evidence_figure(game=0, step=3):
     gx.set(xlim=(0, 1.1), xticks=[0, .5, 1]), gx.set_title("e  pull out a part"), gx.set_xlabel("score against two-ply search")
     save(fig, "shogi_evidence")
     macro("evDecisions", ev["decisions"]), macro("evRules", ev["by_rules"]), macro("evCircuit", ev["by_circuit"]), macro("evBits", f"{ev['bitstrings'] / 1e6:.2f}")
-    macro("evCircuits", f"{ev['circuits']:,}"), macro("evJob", str(z["jobs"][t])), macro("evMove", d["now"].uci(d["played"])), macro("evMoves", len(v))
+    macro("evCircuits", f"{ev['circuits']:,}"), macro("evMove", d["now"].uci(d["played"])), macro("evMoves", len(v))
     for name, key in (("Qpu", "qpu"), ("Swapped", "swapped"), ("Coin", "coin"), ("NoCz", "no_cz"), ("Walk", "walk")):
         macro("evSame" + name, pct(ev["same"][key]))
     for name, key in (("Full", "trained circuit"), ("NoCz", "CZ gates removed"), ("Walk", "measured after every layer"), ("Coin", "coin flips for bits")):
@@ -602,7 +602,6 @@ def quantum_figure():
     macro("qNextRms", f"{sl['other qubits']['1']['rms']:.2f}"), macro("qNextNoise", f"{sl['other qubits']['1']['shot_noise']:.2f}"), macro("qNextCorr", f"{sl['other qubits']['1']['correlation']:.2f}")
     macro("witN", len(w["theory"])), macro("witPass", w["intact"]["beyond"]), macro("witMean", f"{np.mean(w['intact']['mean']):.2f}"), macro("witTheory", f"{np.mean(w['theory']):.2f}")
     macro("witError", f"{np.mean(w['intact']['error']):.3f}"), macro("witControl", f"{np.mean(w['without CZ']['mean']):.2f}"), macro("witSeconds", round(w["seconds"])), macro("witWrong", len(w["theory"]) - w["intact"]["below_zero"])
-    macro("witJob", r"\texttt{" + w["job"] + "}")
     f = load("foresight")["snapshots"]
     best = max(f, key=lambda x: x["checks"]["score"])
     assert abs(f[0]["all"]["score"] - .5) < f[0]["all"]["ci"] and f[-1]["checks"]["score"] - f[-1]["checks"]["ci"] > .7
