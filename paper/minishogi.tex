@@ -418,7 +418,7 @@ Your opponent evaluates every legal move, on average about 35, with four circuit
   quantumshogi learn runs/t.json --device ibm:least_busy --updates 20 --confirm
 \end{verbatim}}
 The whole game lives in one file. Job numbers are written before waiting and results after, so the program can be stopped at any point and never sends a job twice. A second job per move can measure the opponent's answers to the best few moves. \replySentence{} The page \texttt{docs/shogi/index.html}
-plays the same game in a browser, with the same weights and the same noise, and shows what was measured for each move.
+plays the same game in a browser, with the same weights and the same noise, and shows what was measured for each move. Appendix~\ref{app:game} follows one game on it.
 
 \section{Objections and answers}\label{sec:quantum}
 \emph{``This is a lookup table with a quantum computer attached.''} Largely right. What the player has learned is \nParams{} numbers per circuit, and they live on the laptop. The QPU stores nothing. It evaluates one function, from 42 angles to a distribution over 64 bitstrings, by letting amplitudes interfere. Section~\ref{sec:evidence} shows that it does so, and that this function decides the moves.
@@ -526,6 +526,26 @@ The rules circuit of Section~\ref{sec:rules} is available as a Qiskit circuit; b
   circuit = oracle.to_qiskit()       # 145 qubits, 92,373 controlled X gates
 \end{verbatim}
 Simulated results repeat exactly for a given seed, whatever the number of threads. Results from the QPU do not, which is why the raw bitstrings are stored.
+
+\section{A game in the browser}\label{app:game}
+To play against the circuit, copy the folder \texttt{docs/shogi} from the repository to any computer and open \texttt{index.html}. It needs no installation, no account and no network. The reader takes the pieces at the bottom. For each of its legal moves the page simulates the four circuits with 256 shots each and the error rates of a Heron QPU, and lists the measured values next to the board (Figure~\ref{fig:page}). One can also choose an earlier stage of the training, larger errors, or random bits in place of the circuit, and see how the play changes.
+
+Figure~\ref{fig:game} shows a game played on this page. The visitor's moves came from a search of material two moves deep, which breaks ties at random. We ran four such games. In the other three the circuit gave mate at move 6, so we show the long one. \texttt{scripts/shogi\_screens.js} plays it again, move for move.
+
+\begin{figure}[p]\centering\includegraphics[width=.82\linewidth]{shogi_page}
+\caption{The page after ten moves of the game in Figure~\ref{fig:game}. The circuit had two legal moves. It measured $+0.12$ for taking back on c3 and $-0.51$ for a move of its gold. Bars show the values, white ticks the statistical error.}\label{fig:page}
+\vspace{14pt}
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot0}\\[2pt]\footnotesize\raggedright Move 2. The visitor has brought out the bishop; the circuit answers with its silver.\end{minipage}\hfill
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot1}\\[2pt]\footnotesize\raggedright Move 6. Bishops traded on a4. Captured pieces change sides, so each player now holds one.\end{minipage}\hfill
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot2}\\[2pt]\footnotesize\raggedright Move 14. The visitor dropped a bishop behind the lines and promoted it (red, b5). It is attacked.\end{minipage}\hfill
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot3}\\[2pt]\footnotesize\raggedright Move 18. The circuit gave a rook for that bishop and has now dropped both bishops, on b4 and d4.\end{minipage}
+
+\vspace{8pt}
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot4}\\[2pt]\footnotesize\raggedright Move 30. Its king has walked from e5 to e2 and attacks the rook on d1.\end{minipage}\hfill
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot5}\\[2pt]\footnotesize\raggedright Move 36. It holds a rook, and its bishop gives check from c3.\end{minipage}\hfill
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot6}\\[2pt]\footnotesize\raggedright Move 42. The visitor's king took on b2. A rook drops on d2: check.\end{minipage}\hfill
+\begin{minipage}[t]{.238\linewidth}\includegraphics[width=\linewidth]{shogi_shot7}\\[2pt]\footnotesize\raggedright Move 44. The king steps back to a1 and a silver drops on a2: mate.\end{minipage}
+\caption{A game against the page, counted in moves of either side. The visitor plays from the bottom. Highlighted squares mark the last move, red squares a king in check.}\label{fig:game}\end{figure}
 
 \section{Proof of Theorem~\ref{thm:oracle}}\label{app:oracle}
 \paragraph{Registers.} A move $m=(x,t,\pi)$ has 5 bits for the origin $x$ (0 to 24 a square, 25 to 29 a drop of pawn, silver, gold, bishop or rook), 5 for the target square $t$ and 1 for promotion. The position has 4 bits per square, 5 for the enemy king's square $e$ and 5 that say which kinds we hold: 110 bits. A square is empty, or holds one of our kinds P, S, G, B, R, +B, +R, K, or one of the enemy's P, S, G, B, R, +B, +R: 16 codes.
