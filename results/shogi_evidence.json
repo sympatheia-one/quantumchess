@@ -1,0 +1,61 @@
+{
+ "decisions": 194,
+ "replayed": 194,
+ "by_rules": 6,
+ "by_circuit": 188,
+ "circuits": 20900,
+ "bitstrings": 5350400,
+ "mean_choices": 26.20744680851064,
+ "same": {
+  "chip": 0.824468085106383,
+  "swapped": 0.09308510638297872,
+  "coin": 0.09680851063829789,
+  "no_cz": 0.648936170212766,
+  "walk": 0.6595744680851063
+ },
+ "ci": {
+  "chip": 0.05438036478053299,
+  "swapped": 0.026551377071254788,
+  "coin": 0.026881067247947234,
+  "no_cz": 0.06822934161998497,
+  "walk": 0.06773609050362142
+ },
+ "games": {
+  "trained circuit": {
+   "score": 0.8375,
+   "ci": 0.025698743910870257,
+   "games": 800,
+   "wins": 670,
+   "draws": 0,
+   "losses": 130,
+   "plies": 25.74
+  },
+  "CZ gates removed": {
+   "score": 0.76375,
+   "ci": 0.028364248098185836,
+   "games": 800,
+   "wins": 611,
+   "draws": 0,
+   "losses": 189,
+   "plies": 25.91125
+  },
+  "measured after every layer": {
+   "score": 0.585,
+   "ci": 0.0654149490220359,
+   "games": 200,
+   "wins": 117,
+   "draws": 0,
+   "losses": 83,
+   "plies": 27.805
+  },
+  "coin flips for bits": {
+   "score": 0.015,
+   "ci": 0.008369241932595556,
+   "games": 800,
+   "wins": 12,
+   "draws": 0,
+   "losses": 788,
+   "plies": 18.62
+  }
+ }
+}

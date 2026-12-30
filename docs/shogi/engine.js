@@ -91,7 +91,7 @@ const Shogi = (() => {
   }
   const angles = (net, e, rows) => { const a = new Float64Array(net.A); for (const f of rows) for (let k = 0; k < net.A; k++) a[k] += net.w(e, f.row, k); return a; };
 
-  function probabilities(net, a) {
+  function probabilities(net, a, cz = true) {
     const {n, L} = net, D = 1 << n, re = new Float64Array(D), im = new Float64Array(D);
     re[0] = 1;
     for (let l = 0; l <= L; l++) {
@@ -104,7 +104,7 @@ const Shogi = (() => {
       }
       if (l === L) break;
       for (let i = 0; i < D; i++) {
-        let t = 0, z = i & (i >> 1), odd = 0;
+        let t = 0, z = cz ? i & (i >> 1) : 0, odd = 0;
         for (let q = 0; q < n; q++) t += (i >> q & 1 ? 0.5 : -0.5) * a[2 * n * l + n + q];
         while (z) { odd ^= 1; z &= z - 1; }
         const c = odd ? -Math.cos(t) : Math.cos(t), s = odd ? -Math.sin(t) : Math.sin(t), x = re[i], y = im[i];

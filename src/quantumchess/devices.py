@@ -402,8 +402,11 @@ class RuntimeDevice(Device):
                 pass
         for (_, qc, _), (rows, copies), pub in zip(jobs, layout, result):
             bits = pub.data.meas.to_bool_array(order="little").astype(np.uint8)
-            out.append(bits.reshape(-1, shots, copies, qc.num_clbits).transpose(0, 2, 1, 3)
-                       .reshape(-1, shots, qc.num_clbits)[:rows])
+            got = bits.shape[-2]                    # twirled jobs run at least 64 shots, whatever was asked for
+            if got < shots or bits.shape[-1] != copies * qc.num_clbits:
+                raise RuntimeError(f"asked for {shots} shots of {copies} copies, got an array of shape {bits.shape}")
+            out.append(bits.reshape(-1, got, copies, qc.num_clbits).transpose(0, 2, 1, 3)
+                       .reshape(-1, got, qc.num_clbits)[:rows, :shots])
         return out
 
     def attach(self, job_id: str):

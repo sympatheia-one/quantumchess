@@ -1,11 +1,12 @@
 """The correspondence match: nothing is lost, repeated or changed by stopping at any point."""
 import json
 
+import numpy as np
 import pytest
 
 from quantumchess import match as mt
 from quantumchess.cli import main
-from quantumchess.devices import LocalDevice
+from quantumchess.devices import LocalDevice, open_device
 
 
 class Queue(LocalDevice):
@@ -144,3 +145,21 @@ def test_proof_job_survives_a_restart(tmp_path, monkeypatch):
     assert abs(r["right"] / r["shots"] - 0.945) < 0.02
     assert state["results"]["1"]["encoded duel, k=1"]["right"] == 4000
     assert "sigma" in proof.report(state)
+
+
+def test_a_device_that_returns_more_shots_than_asked():
+    """IBM rounds twirled jobs up to 64 shots; rows must stay rows."""
+    from types import SimpleNamespace as NS
+    from qiskit import QuantumCircuit
+    qc = QuantumCircuit(2)
+    qc.measure_all()
+    rows, copies, asked, got = 7, 3, 32, 64
+    want = np.arange(rows) % 4                                  # row r always answers r mod 4
+    word = np.concatenate([want, np.full(2, want[-1])]).reshape(3, copies)
+    bits = (word[:, None, :, None] >> np.arange(2) & 1).astype(bool).repeat(got, 1).reshape(3, got, copies * 2)
+    job = NS(result=lambda: [NS(data=NS(meas=NS(to_bool_array=lambda order: bits)))])
+    dev = open_device("fake:FakePittsburgh")
+    out, = dev.gather(job, [(("x",), qc, None)], [[rows, copies]], asked)
+    assert out.shape == (rows, asked, 2) and (out @ [1, 2] == want[:, None]).all()
+    with pytest.raises(RuntimeError):
+        dev.gather(job, [(("x",), qc, None)], [[rows, copies]], 128)
