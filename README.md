@@ -8,8 +8,8 @@ Two games, played by measuring small quantum circuits.
   Paper: [`paper/paper.pdf`](paper/paper.pdf)
 
 Both run on an ideal simulator, on simulated IBM Heron noise, and through the same code on a real Heron (at most 155 qubits, plain
-jobs only, no session). Minishogi is being measured and trained on `ibm_fez` and `ibm_kingston`; those experiments are still running.
-The chess program has only run on simulators. There is no quantum advantage in either, and none is claimed.
+jobs only, no session). Minishogi has been measured, played and trained on `ibm_kingston`, and measured on `ibm_fez`. The chess program
+has only run on simulators. There is no quantum advantage in either, and none is claimed.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
@@ -39,6 +39,15 @@ value is played. Four such circuits vote.
 **How it learned.** It plays itself, looks one move ahead, and pulls each board's value towards what it saw there. It starts from
 random angles and knows only the rules. Six snapshots of this training ship in `src/quantumshogi/data`; `--primed-on` picks one.
 
+**Where the weights are.** In those files, on your computer: per circuit a table of 2021 × 42 angles and 64 scores. For every board the
+program adds up 13 rows of the table and sends the 42 sums. The QPU starts each shot from blank qubits and stores nothing.
+
+**What a real QPU did.** `ibm_kingston` won six of ten games against the engine Fairy-Stockfish at level 0 (its scale runs from -20 to 20) and
+two of ten at level 10. A second circuit learned on the QPU from random angles in 120 jobs, 30 minutes of processor time: its score against
+a greedy player went from 36% to 65%. With random bits in place of the QPU it does not rise. To see both from the raw bits:
+[`docs/shogi/qpu.html`](docs/shogi/qpu.html) replays the ten games, and `scripts/shogi_relearn.py curve qpu` repeats the training.
+To play against what the QPU learned (a beginner): `quantumshogi play --weights results/shogi_hw_learned_ibm_kingston_8x8x1024x120.npz runs/q.json`.
+
 ### On a real Heron
 
 Save your credentials once, on your own machine (never in this repository):
@@ -65,10 +74,11 @@ quantumshogi play runs/g2.json --weights mine.npz                           # pl
 ### Reproduce
 
 ```bash
-python scripts/shogi_train.py prime                 # the shipped weights; about an hour on four cores
+python scripts/shogi_train.py prime                 # the shipped weights; about 35 minutes on four cores
 python scripts/shogi_train.py arm "tanh layer"      # one control run; see --help for the others
 python scripts/shogi_studies.py ladder              # and noise, shots, mates, replies, fairy, stream, device, openings, rules, magic
 python scripts/shogi_hardware.py values             # QPU experiments, on the simulator; --device ibm:NAME --confirm uses QPU time
+python scripts/shogi_relearn.py curve qpu            # the training on the QPU again, from the bits it returned
 python scripts/shogi_paper.py                       # figures and numbers of the paper
 python scripts/shogi_page.py                        # weights for the browser, checked against the Python
 ```
