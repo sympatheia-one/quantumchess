@@ -3,12 +3,12 @@
 Two quantum circuits play chess against each other, and you can turn the noise up and watch the game fall apart.
 
 - **Rules as an oracle.** A reversible circuit decides legality for all 4096 from/to pairs in superposition, checked against `python-chess`.
-- **Moves by interference.** Legality and value are stored in amplitudes; the move is whatever gets measured. Without noise an illegal move has probability exactly 0.
+- **Moves by interference.** Decisions are Grover steps over a few candidates, or samples from amplitudes that store legality and value. Without noise an illegal move has probability exactly 0.
 - **Quantum evaluation.** A 6-qubit data re-uploading circuit scores every candidate.
 - **Error detection.** Decisions can run on logical qubits of the [[4,2,2]] code.
 - **One code path** for ideal simulation, scaled Heron noise and real IBM hardware (at most 155 qubits).
 
-The paper with proofs, circuits and results is [`paper/paper.pdf`](paper/paper.pdf).
+The paper with proofs, circuits and results is [`paper/paper.pdf`](paper/paper.pdf). [`docs/replay.html`](docs/replay.html) replays four games; open it in a browser.
 
 ## Install and play
 
@@ -56,8 +56,9 @@ This path is tested against a simulated Heron backend. **It has not yet been run
 
 It is not a stronger chess computer: a conventional engine beats it easily, there is no speed-up at this size, and the quantum
 evaluator performs the same as a linear model on the same features. On small devices a classical step evaluates the oracle before loading it.
-What is genuinely quantum, and tested against a control, is that the choice is made by interference: the same circuit
-without coherence cannot amplify the good move at all.
+What is genuinely quantum, and tested against a control: every decision of the default `duel422` player is a Grover step, and the
+same circuit without coherence gives a uniformly random answer. The `amplitude` player switches amplification on only where it
+helps (about half of its circuits at Heron noise); otherwise it samples the amplitudes it loaded, which a classical sampler could also do.
 
 ## Layout
 
@@ -68,7 +69,7 @@ without coherence cannot amplify the good move at all.
 | `src/quantumchess/value_net.py`, `features.py` | quantum evaluator and its input |
 | `src/quantumchess/devices.py` | ideal, noisy, fake and IBM devices; tiling; CZ folding |
 | `src/quantumchess/brain.py`, `arena.py`, `render.py` | player, arbiter, terminal and HTML views |
-| `scripts/verify_claims.py` | checks every theorem in the paper |
+| `scripts/verify_claims.py` | checks the paper's theorems numerically |
 | `scripts/run_studies.py`, `make_paper.py` | regenerate data, figures and every measured number |
 
 `make_dataset.py` needs a Stockfish binary, `train_value_net.py` needs `pip install -e '.[train]'`, and `make_paper.py` needs

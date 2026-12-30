@@ -27,6 +27,11 @@
   "max_tv_distance": 4.8336334934618485e-14,
   "max_illegal_probability": 1.461306753411109e-31
  },
+ "data_is_delocalised": {
+  "claim": "Lemma 6: changing one stored move by d shifts all N rotation angles by exactly |d|/N, and sum(alpha^2) = sum(theta^2)/N.",
+  "holds": true,
+  "max_deviation": 8.881784197001252e-16
+ },
  "no_coherence_no_amplification": {
   "claim": "Proposition 3: with phases erased after each oracle call, P(good) stays at M/N for every k.",
   "holds": true,

@@ -30,7 +30,10 @@ def one(spec):
     label, kernel, white, black, start, plies = spec
     side = lambda noise, seed: QuantumBrain(open_device(f"noisy:{noise}" if noise else "ideal", seed=seed), kernel,
                                             seed=seed, name=NAMES[noise])
-    return {**asdict(play(side(*white), side(*black), start=start, max_plies=plies, seed=white[1])), "label": label}
+    game = asdict(play(side(*white), side(*black), start=start, max_plies=plies, seed=white[1]))
+    if start != START:                                    # an excerpt, not a finished game
+        game.update(result="*", reason="excerpt")
+    return {**game, "label": label}
 
 
 def charts():
@@ -50,12 +53,14 @@ def charts():
     x = [f"{r['noise']:g}" for r in enc]
     err = lambda k: {"y": [mean(k, v, "error") for v in noises]}
     return [
-        {"title": "The choice is made by interference",
+        {"title": "Interference finds the good move",
          "text": ["Eight candidates, one good move. Each round of interference moves probability onto it. A copy of the circuit "
                   "without coherence stays on the dashed line, however many rounds it runs.",
-                  f"At Heron noise two rounds reach {grover[1][2]['p_good']:.0%}. At ten times the noise little is left."],
+                  f"At Heron noise two rounds reach {grover[1][2]['p_good']:.0%}. At ten times the noise little is left.",
+                  "The error-detected player settles every choice with such a step. The other player uses it only where it helps "
+                  "and otherwise samples the weights it loaded."],
          "charts": [{"title": "Chance of measuring the good move", "xl": "rounds of amplification", "x": [r["k"] for r in grover[0]],
-                     "max": 1, "unit": "%", "ref": 0.125, "refl": "no coherence",
+                     "max": 1, "unit": "%", "ref": 0.125, "refl": "no coherence", "refx": 0.72,
                      "s": [{"n": n, "y": [r["p_good"] for r in rows]} for n, rows in zip(("Ideal", "Heron noise", "10× noise"), grover)]}]},
         {"title": "A small code catches most errors",
          "text": ["The same four-way decision on two bare qubits and on two logical qubits of the [[4,2,2]] code. "
@@ -67,10 +72,11 @@ def charts():
         {"title": "What noise does to the chess",
          "text": ["Without noise an illegal move has probability exactly zero, so every illegal attempt is a visible hardware fault. "
                   "The dashed line is the same program fed with coin flips instead of a quantum device.",
-                  "The error-detected player is robust mainly because its circuits are short; the code adds to that."],
+                  "The error-detected player is robust mainly because its circuits are short: the code's gain shows per decision, above, "
+                  "but not clearly in move quality on this sample. The right-hand chart counts legal answers only."],
          "charts": [{"title": "First answer breaks the rules", "xl": "noise (1 = Heron r3)", "x": x, "max": 0.8, "unit": "%",
                      "ref": coin_amp["illegal"], "refl": "coin flips", "s": series("illegal")},
-                    {"title": "Win probability given away per move", "xl": "noise (1 = Heron r3)", "x": x, "max": 0.3, "unit": "%",
+                    {"title": "Win probability given away per move", "xl": "noise (1 = Heron r3)", "x": x, "max": 0.28, "unit": "%",
                      "ref": coin_amp["win_loss"], "refl": "coin flips", "s": series("win_loss")}]},
     ]
 

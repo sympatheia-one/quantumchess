@@ -1,7 +1,7 @@
 """Regenerate every number in the paper. Sections are independent:
 
     python scripts/run_studies.py positions paired controls amplification kernels games opponents \
-        interference generations baseline
+        interference generations baseline usage
 """
 import json
 import sys
@@ -92,6 +92,11 @@ def baseline():
         rnd += [min(best - cp[m], 1000) for m in rng.choice(moves, 50)]
     return {"random_legal_cp_loss": float(np.mean(rnd)), "exact_argmax_cp_loss": float(np.mean(arg)),
             "random_blunder": float(np.mean(np.array(rnd) >= 200))}
+
+
+def usage():
+    """Share of the amplitude brain's circuits that use amplification, on the 48-position suite."""
+    return run(st.usage_cell, [dict(kernel="amplitude", noise=n, seed=0) for n in (0, 0.3, 1, 3, 10)])
 
 
 def run(fn, cells):

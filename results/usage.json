@@ -1,0 +1,90 @@
+{
+ "section": "usage",
+ "description": "Share of the amplitude brain's circuits that use amplification, on the 48-position suite.",
+ "provenance": {
+  "python": "3.13.18",
+  "calibration_medians": {
+   "FakeTorino": {
+    "revision": "Heron r1",
+    "cz": 0.00408020905993689,
+    "sx": 0.000271147748591249,
+    "readout": 0.02294921875,
+    "t1": 0.0001849874260203931,
+    "t2": 0.000140938949034492,
+    "durations": {
+     "cz": 6.8e-08,
+     "sx": 3.2e-08,
+     "x": 3.2e-08
+    }
+   },
+   "FakeMarrakesh": {
+    "revision": "Heron r2",
+    "cz": 0.0032342573675404607,
+    "sx": 0.00023048834902833964,
+    "readout": 0.009521484375,
+    "t1": 0.00019735837603822843,
+    "t2": 0.00011842625980898686,
+    "durations": {
+     "cz": 6.8e-08,
+     "sx": 3.6e-08,
+     "x": 3.6e-08
+    }
+   },
+   "FakePittsburgh": {
+    "revision": "Heron r3",
+    "cz": 0.0015392930808371397,
+    "sx": 0.00019854505421535522,
+    "readout": 0.0045166015625,
+    "t1": 0.0002989671704297902,
+    "t2": 0.000317097528533868,
+    "durations": {
+     "cz": 8.8e-08,
+     "sx": 3.2e-08,
+     "x": 3.2e-08
+    }
+   }
+  },
+  "qiskit": "2.6.3",
+  "qiskit-aer": "0.18.4",
+  "qiskit-ibm-runtime": "0.53.0",
+  "numpy": "2.6.0",
+  "chess": "2.1.0"
+ },
+ "data": [
+  {
+   "kernel": "amplitude",
+   "noise": 0,
+   "seed": 0,
+   "circuits": 682,
+   "amplified": 0
+  },
+  {
+   "kernel": "amplitude",
+   "noise": 0.3,
+   "seed": 0,
+   "circuits": 682,
+   "amplified": 324
+  },
+  {
+   "kernel": "amplitude",
+   "noise": 1,
+   "seed": 0,
+   "circuits": 682,
+   "amplified": 313
+  },
+  {
+   "kernel": "amplitude",
+   "noise": 3,
+   "seed": 0,
+   "circuits": 682,
+   "amplified": 205
+  },
+  {
+   "kernel": "amplitude",
+   "noise": 10,
+   "seed": 0,
+   "circuits": 682,
+   "amplified": 0
+  }
+ ]
+}

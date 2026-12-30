@@ -88,6 +88,22 @@ def summarise(cells: list[dict], keys: tuple[str, ...]) -> list[dict]:
     return out
 
 
+def usage_cell(cfg: dict) -> dict:
+    """How many of the amplitude brain's decision circuits actually amplify (k >= 1)?"""
+    brain = QuantumBrain(open_spec(cfg), kernel="amplitude", evaluator="exact", seed=cfg["seed"])
+    jobs, seen = brain._kernel.jobs, []
+
+    def spy(slates):
+        out = jobs(slates)
+        seen.extend(j[0][2] for j in out)
+        return out
+
+    brain._kernel.jobs = spy
+    for item in suite():
+        brain.think(chess.Board(item["fen"]))
+    return {**cfg, "circuits": len(seen), "amplified": sum(k > 0 for k in seen)}
+
+
 def game_cell(cfg: dict) -> dict:
     """One game: a noisy brain against an ideal brain or a random mover."""
     from .devices import open_device

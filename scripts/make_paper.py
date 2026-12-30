@@ -173,6 +173,9 @@ def play_quality():
     macro("coinWin", f"{c['win_loss']:.3f}")
     macro("coinIllegal", pct(next(r for r in coin if r['kernel'] == 'amplitude')["illegal"], 0))
     macro("posN", code[1]["n"])
+    macro("coinIllegalDuel", pct(c["illegal"], 0))
+    use = next(r for r in load("usage") if r["noise"] == 1)
+    macro("usageOne", pct(use["amplified"] / use["circuits"], 0))
     macro("randomCP", f"{base['random_legal_cp_loss']:.0f}")
     macro("argmaxCP", f"{base['exact_argmax_cp_loss']:.0f}")
 

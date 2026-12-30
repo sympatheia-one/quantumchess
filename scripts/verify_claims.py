@@ -115,7 +115,7 @@ def data_is_delocalised(a):
 def no_coherence_no_amplification(a):
     """Proposition 3: with phases erased after each oracle call, P(good) stays at M/N for every k."""
     worst = 0.0
-    for n, M in ((3, 1), (4, 1), (6, 2), (6, 7)):
+    for n, M in ((2, 1), (3, 1), (4, 1), (6, 2), (6, 7)):
         N = 2 ** n
         psi = np.zeros(2 * N)
         psi[N:N + M] = N ** -0.5          # good moves carry flag 1

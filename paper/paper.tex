@@ -7,6 +7,7 @@
 \newtheorem{lemma}[theorem]{Lemma}\newtheorem{corollary}[theorem]{Corollary}
 \newcommand{\ket}[1]{|#1\rangle}\newcommand{\bra}[1]{\langle#1|}
 \graphicspath{{figures/}}\input{numbers}
+\makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
 \title{Chess played by interference:\\a rules oracle, an amplitude-encoded policy,\\and what noise does to them}
 \author{quantumchess project}\date{December 2026}
 \begin{document}\maketitle
@@ -15,8 +16,8 @@ We describe a chess player whose moves are measured, not computed: the rules of 
 candidate moves are scored by a quantum circuit, and legality and value are stored together in the amplitudes of a small
 register from which the move is sampled. We prove that without noise an illegal move has probability exactly zero, that
 amplitude amplification sharpens the choice without distorting it, that the same circuit stripped of coherence cannot
-amplify at all, and that a [[4,2,2]]-encoded version discards every single-qubit fault. Every statement is checked by a
-script. In simulation with IBM Heron r3 calibration data, interference raises the chance of measuring the one good move
+amplify at all, and that a [[4,2,2]]-encoded version discards every single-qubit fault. The statements are also checked
+numerically. In simulation with IBM Heron r3 calibration data, interference raises the chance of measuring the one good move
 among eight from 12.5\% to \ampHeronThree; error detection cuts the error of a move decision from \duelErr{} to \codeErr, a
 figure we predict from calibration data with no fitted parameter; and the error-detected player at Heron noise scores
 \vsTwo{} against a two-ply classical search. We are equally explicit about what is \emph{not} shown: there is no quantum
@@ -120,6 +121,13 @@ it, which is the initial one, is therefore a fixed point, and it gives good move
 \end{proof}
 This is the control that separates interference from a disguised classical lottery: same gates, same data, no phases, no effect.
 
+\paragraph{Two players, and where each one interferes.} The \emph{amplitude} player uses the loader above and picks $k$ to maximise the share of accepted samples
+that carry signal. With $k=0$ it samples the loaded distribution, which a classical sampler could do as well; interference enters only for $k\ge1$. At Heron
+noise that is \usageOne{} of its circuits on our test positions; on an ideal device (where amplification only saves shots) and at $\times10$ (where it costs too
+much) it is none. The \emph{duel} player settles every choice by one Grover iteration over four candidates, whose oracle marks the best legal one. It succeeds with
+certainty without noise, and by Proposition~\ref{prop:deph} with probability exactly $1/4$, a uniformly random answer, without coherence. Each of its decisions therefore needs
+interference, and feeding it coin flips, the control used below, is the same as removing its coherence.
+
 \begin{figure}[t]\centering
 \includegraphics[width=.97\linewidth]{circuit_amplitude}\\[-2pt]
 \includegraphics[width=.97\linewidth]{circuit_code}
@@ -131,7 +139,7 @@ After the three encoding CNOTs only single-qubit gates remain.}\label{fig:circ}\
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{evolution}
 \caption{Four consecutive moves chosen by two noisy (Heron r3 level) quantum players from an Italian Game middlegame. Middle: the slate that produced the
 move, with stored weights; red candidates break the rules. Bottom: the eight rotation angles of the circuit.}\label{fig:evo}\end{figure}
-Figure~\ref{fig:evo} follows a real exchange. The wiring in Fig.~\ref{fig:circ} is the same every time, and is
+Figure~\ref{fig:evo} follows an actual exchange between two amplitude players. The wiring in Fig.~\ref{fig:circ} is the same every time, and is
 transpiled once: only eight angles (and the number of rounds $k$) change. What the angles say is precise.
 
 \begin{lemma}[Delocalised storage]\label{lem:deloc}
@@ -156,7 +164,7 @@ Scores come from a six-qubit data re-uploading circuit (three layers, 75 paramet
 move: material, safety, threats, placement, mobility and king pressure. It was trained on 4250 positions with all legal moves labelled by
 Stockfish 16 (depth 8) and tested on 750 others.
 \begin{table}[h]\centering\small\begin{tabular}{lcccc}\toprule
-Model & Parameters & Win prob.\ lost & Centipawns lost & Finds best move\\\midrule\input{table_training}\bottomrule\end{tabular}
+Model & Parameters & Win prob.\ lost & Centipawns lost & Finds best move\\\midrule\rows{table_training.tex}\bottomrule\end{tabular}
 \caption{Held-out quality of each model's top move. All trained models are equivalent, with or without entanglement: the features, which are
 classical, carry the skill.}\label{tab:train}\end{table}
 
@@ -220,9 +228,10 @@ still accepts \codeAccept{} of shots at Heron noise; its gain falls from \codeGa
 \caption{Move quality and legality on 48 held-out positions (four seeds each; bars are standard errors over answers, ignoring that seeds share positions). ``Coin flips'' feeds random bits
 through the identical pipeline.}\label{fig:play}\end{figure}
 \begin{table}[t]\centering\footnotesize\begin{tabular}{lccccc}\toprule
-Player & Noise & First answer illegal & Centipawns lost & Win prob.\ lost & Blunders\\\midrule\input{table_play}\bottomrule\end{tabular}
+Player & Noise & First answer illegal & Centipawns lost & Win prob.\ lost & Blunders\\\midrule\rows{table_play.tex}\bottomrule\end{tabular}
 \caption{Quality by player and noise scale (1 = Heron r3). Quality columns count legal answers only.}\label{tab:play}\end{table}
-The null hypothesis is not a noisy player but no quantum device at all: the same program fed with fair coin flips. It attempts an illegal move \coinIllegal{} of the time.
+The null hypothesis is not a noisy player but no quantum device at all: the same program fed with fair coin flips, which for the duels is also the fully decohered player.
+It attempts an illegal move \coinIllegal{} (amplitude) and \coinIllegalDuel{} (duels) of the time.
 Figure~\ref{fig:play} and Table~\ref{tab:play} show three regimes.
 
 \emph{At Heron noise} ($\times1$) no illegal answer occurred for any player. To compare quality we paired ideal and noisy players on the same 48 positions with eight fresh seeds and
@@ -236,13 +245,13 @@ Proposition~\ref{prop:vote} suggests, and both kinds of duel stay at \codeIllega
 rescue the amplitude player.
 
 Two readings need care. First, most of the duels' robustness comes from being \emph{shallow}, two or three CZ against 8 to 41, not from the code: at Heron noise a bare duel already errs only
-\duelErr{} of the time, so the code's \codeGain$\times$ gain per decision does not show up in move quality on this sample, and at $\times30$ the difference (\codeWinThirty{} against \bareWinThirty) is within errors.
+\duelErr{} of the time, so the code's \codeGain$\times$ gain per decision does not show up in move quality on this sample, and at $\times30$ the difference (\codeWinThirty{} against \bareWinThirty) is within errors; at $\times100$ the code no longer helps at all.
 Second, the duel's oracle marks the best of four, a stronger classical hint than the amplitude player's loaded weights; the latter is the more quantum and the more fragile design.
 \begin{table}[t]\centering\small
-\begin{tabular}{lccccc}\toprule Player & Noise & Games & Score & 95\% interval & Illegal attempts per move\\\midrule\input{table_games}\bottomrule\end{tabular}
+\begin{tabular}{lccccc}\toprule Player & Noise & Games & Score & 95\% interval & Illegal attempts per move\\\midrule\rows{table_games.tex}\bottomrule\end{tabular}
 \caption{Games against an ideal copy of the same player; 50\% means noise costs nothing. After three different rejected moves the arbiter plays a random legal move.}\label{tab:games}
 \vspace{8pt}
-\begin{tabular}{lccccc}\toprule Opponent & Games & W/D/L & Checkmates & Score & 95\% interval\\\midrule\input{table_opponents}\bottomrule\end{tabular}
+\begin{tabular}{lccccc}\toprule Opponent & Games & W/D/L & Checkmates & Score & 95\% interval\\\midrule\rows{table_opponents.tex}\bottomrule\end{tabular}
 \caption{The error-detected player at Heron noise against classical players.}\label{tab:opp}\end{table}
 Whole games agree (Tables~\ref{tab:games} and~\ref{tab:opp}). Sixteen games per level resolve only large differences, so the position study is the
 sharper test. Games still undecided at the move limit were adjudicated on material.
@@ -255,11 +264,11 @@ factor as in Figs.~\ref{fig:amp} and~\ref{fig:code}. If (i) fell to 12.5\%, the 
 our model and will make real numbers worse.
 
 \section{Conclusion}
-The honest case for a \emph{quantum} chess player is not strength. It is that the rules are a unitary, the choice is made by interference that a
+The honest case for a \emph{quantum} chess player is not strength. It is that the rules are a unitary, the choice of the duel player is made by interference that a
 decohered copy cannot reproduce, faults announce themselves as broken rules, and a small code catches most of them at the noise level of present
 processors. How far the first property pays off depends on fault-tolerant machines with several hundred logical qubits.
 
-\paragraph{Reproduction.} \texttt{scripts/verify\_claims.py} checks every theorem, \texttt{scripts/run\_studies.py} regenerates the data with
+\paragraph{Reproduction.} \texttt{scripts/verify\_claims.py} checks the theorems numerically (all but the textbook bound of Proposition~\ref{prop:vote}), \texttt{scripts/run\_studies.py} regenerates the data with
 fixed seeds, and \texttt{scripts/make\_paper.py} writes every measured value in this text from those files.
 
 \begin{thebibliography}{99}\small
