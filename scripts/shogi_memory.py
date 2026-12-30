@@ -19,6 +19,11 @@ n, two seeds each (1, 2), 8,000 steps; the rate with the smallest error goes on.
 20,000 steps, positions that were not trained on. Main measure: the root mean square error of the value of a move.
 Second: how often the chosen move is the teacher's. "Qubits remember more than bits" is supported at a given n if qubits beat the best
 of the three classical models with p < 0.01 in a permutation test (0.05 divided by the five sizes).
+
+GAMES, planned before the verdict was known. A smaller error need not win games. For every n the eight qubit memories
+of the verdict meet the eight memories of the best classical model, seed by seed, in 1,000 games each. "Coherence
+helps to play" is supported at a given n if the mean score is above one half with p < 0.01 when the signs of the eight
+differences are flipped at random. For the scale, both also play 1,000 games against the greedy player.
 """
 import argparse
 import itertools
@@ -31,6 +36,7 @@ from numba import njit, prange
 
 from quantumshogi import selfplay as sp
 from quantumshogi.net import FEATURES, primed
+from quantumshogi.selfplay import START
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT, MOVES = ROOT / "results/shogi_memory.jsonl", 2048
@@ -147,6 +153,74 @@ def scatter(G, touched, rows, d):
             G[f] += d[i]
 
 
+@jit
+def choose(s, keys, checks, ply, out, m, tables, n, deep, qubits, r):
+    """The move with the highest value; mates and repetitions come from the rules, as for the other players."""
+    rows, moves, tmp, flip = np.empty((m, sp.ACTIVE), np.int64), np.empty(m, np.int64), np.empty(32, np.int64), mirrored(s)
+    sp.features(s, tmp)
+    for i in range(m):
+        rows[i], moves[i] = tmp[:sp.ACTIVE], question(out[i, 0], out[i, 1], out[i, 2], flip)
+    v, none = np.empty(m), np.empty((0, 0))
+    value(rows, moves, *tables, n, deep, qubits, v, v, v, none, none, none, False)
+    best, choice = -1e9, 0
+    for i in range(m):
+        q = sp.step(s, out[i, 0], out[i, 1], out[i, 2])
+        end = sp.repetition(keys, checks, ply, q)
+        x = -1.0 * end if end != 2 else v[i] if sp.can_answer(q) else 1.0
+        if x > best:
+            best, choice = x, i
+    return choice
+
+
+@jit
+def games(count, rng, open_rng, A, deepA, qubitsA, who, dummy, B, deepB, n, score):
+    """A plays the greedy player (who = 1), a deeper search, or, if who is -1, the memory player B. Openings as in `sp.matches`."""
+    for g in range(count):
+        r, o = rng[g], open_rng[g // 2].copy()
+        keys, checks, out = np.empty(160, np.uint64), np.zeros(160, np.bool_), np.empty((256, 3), np.int64)
+        while True:
+            s, ply, ok = START.copy(), 0, True
+            keys[0] = sp.key(s)
+            for _ in range(4):
+                m = sp.legal(s, out)
+                if m == 0:
+                    ok = False
+                    break
+                i = int(sp.rand(o) * m)
+                s = sp.step(s, out[i, 0], out[i, 1], out[i, 2])
+                ply += 1
+                keys[ply], checks[ply] = sp.key(s), sp.in_check(s)
+            if ok and sp.legal(s, out) and abs(sp.search(s, 2, -1e9, 1e9)) < 3:
+                break
+        result = 0
+        while ply < 150:
+            m = sp.legal(s, out)
+            if m == 0:
+                result = -1 if s[35] == 0 else 1
+                break
+            if (s[35] == 0) == (g % 2 == 0):
+                i = choose(s, keys, checks, ply, out, m, A, n, deepA, qubitsA, r)
+            elif who < 0:
+                i = choose(s, keys, checks, ply, out, m, B, n, deepB, False, r)
+            else:
+                i, _ = sp.pick(s, keys, checks, ply, out, m, who, *dummy, r)
+            q = sp.step(s, out[i, 0], out[i, 1], out[i, 2])
+            end = sp.repetition(keys, checks, ply, q)
+            s, ply = q, ply + 1
+            keys[ply], checks[ply] = sp.key(s), sp.in_check(s)
+            if end != 2:
+                result = end if s[35] == 0 else -end
+                break
+        score[g] = 0.5 + 0.5 * (result if g % 2 == 0 else -result)
+
+
+def play(A, modelA, who, n, seed, B=None, modelB="bits", count=1000):
+    score = np.empty(count)
+    A, B = (tuple(np.ascontiguousarray(x, float) for x in (t or A)) for t in (A, B))
+    games(count, sp.seeds(seed, count), sp.seeds(seed + 10 ** 6, count // 2 + 1), A, DEEP[modelA], modelA == "qubits", who, sp.player(), B, DEEP[modelB], n, score)
+    return float(score.mean())
+
+
 def data(path, positions=128_000, seed=9):
     """Positions of the shipped player at 15% random moves, each with the teacher's value of up to 96 moves."""
     L, net = sp.Learner(seed), primed()
@@ -223,9 +297,14 @@ def best(model, n):
     return min(RATES, key=lambda lr: np.mean(got[lr]))
 
 
+def strongest(n):
+    """The classical model with the smallest error in the verdict."""
+    return min((m for m in DEEP if m != "qubits"), key=lambda m: np.mean([r["rms"] for r in done("confirm", model=m, n=n)]))
+
+
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("what", choices=["data", "run", "tune", "confirm", "report"])
+    ap.add_argument("what", choices=["data", "run", "tune", "confirm", "games", "report"])
     ap.add_argument("model", nargs="?", choices=DEEP)
     ap.add_argument("--file", default=str(ROOT / "runs/memory_data.npz"))
     ap.add_argument("--n", type=int, default=6)
@@ -250,11 +329,29 @@ if __name__ == "__main__":
             else:
                 for seed in range(10, 18):
                     one("confirm", m, d, n, best(m, n), seed, 20_000)
+    elif o.what == "games":
+        i, k = map(int, o.part.split("/"))
+        d = dict(np.load(o.file))
+        for n, seed in list(itertools.product(SIZES, range(10, 18)))[i::k]:
+            if done("games", n=n, seed=seed):
+                continue
+            rival = strongest(n)
+            q, c = (train(m, d, n, best(m, n), seed, 20_000)[0] for m in ("qubits", rival))
+            row = dict(stage="games", n=n, seed=seed, rival=rival, duel=play(q, "qubits", -1, n, 500 + seed, c, rival),
+                       qubits_greedy=play(q, "qubits", 1, n, 600 + seed), rival_greedy=play(c, rival, 1, n, 600 + seed))
+            with open(OUT, "a") as f:
+                f.write(json.dumps(row) + "\n")
+            print(row, flush=True)
     else:
         from shogi_coherence import permutation
         for n in SIZES:
             got = {m: done("confirm", model=m, n=n) for m in DEEP}
-            rival = min((m for m in DEEP if m != "qubits"), key=lambda m: np.mean([r["rms"] for r in got[m]]))
+            rival = strongest(n)
             for m, x in got.items():
                 print(n, f"{m:7s} lr {x[0]['lr']}", *(f"{k} {np.mean([r[k] for r in x]):.4f} ({np.std([r[k] for r in x], ddof=1):.4f})" for k in ("rms", "same", "lost")), len(x))
             print("  best classical:", rival, *(f"p({k}) = {permutation([r[k] for r in got['qubits']], [r[k] for r in got[rival]]):.4f}" for k in ("rms", "same", "lost")))
+            duels = np.array([[r[k] for k in ("duel", "qubits_greedy", "rival_greedy")] for r in done("games", n=n)])
+            if len(duels) == 8:
+                x = duels[:, 0] - .5
+                flips = np.abs([np.mean(x * f) for f in itertools.product((1, -1), repeat=8)])
+                print("  games: qubits", np.round(duels.mean(0), 3), f"p = {np.mean(flips >= abs(x.mean()) - 1e-12):.4f}", np.round(np.sort(duels[:, 0]), 3))
