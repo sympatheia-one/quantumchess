@@ -8,10 +8,12 @@ Two games, played by measuring small quantum circuits.
   Paper: [`paper/paper.pdf`](paper/paper.pdf)
 
 Both run on an ideal simulator, on simulated IBM Heron noise, and through the same code on a real Heron (at most 155 qubits, plain
-jobs only, no session). **Neither has been run on a real QPU yet.** There is no speed-up in either.
+jobs only, no session). Minishogi is being measured and trained on `ibm_fez` and `ibm_kingston`; those experiments are still running.
+The chess program has only run on simulators. There is no quantum advantage in either, and none is claimed.
 
 ```bash
 python -m venv .venv && . .venv/bin/activate
+pip install -r requirements-lock.txt     # optional: the exact versions behind the paper
 pip install -e '.[dev]'
 pytest
 ```
@@ -64,7 +66,8 @@ quantumshogi play runs/g2.json --weights mine.npz                           # pl
 ```bash
 python scripts/shogi_train.py prime                 # the shipped weights; about an hour on four cores
 python scripts/shogi_train.py arm "tanh layer"      # one control run; see --help for the others
-python scripts/shogi_studies.py ladder              # and noise, shots, mates, replies, fairy, stream, device, openings, rules
+python scripts/shogi_studies.py ladder              # and noise, shots, mates, replies, fairy, stream, device, openings, rules, magic
+python scripts/shogi_hardware.py values             # chip experiments, on the simulator; --device ibm:NAME --confirm uses QPU time
 python scripts/shogi_paper.py                       # figures and numbers of the paper
 python scripts/shogi_page.py                        # weights for the browser, checked against the Python
 ```
