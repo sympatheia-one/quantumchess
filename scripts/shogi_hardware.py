@@ -66,23 +66,24 @@ def values(a, name):
     who, exact = np.repeat(np.arange(M), P), np.array([net.member(i).values(ps) for i in range(M)]).ravel()
     out = []
     for fold in a.folds:
-        path = ROOT / f"runs/hw_values_{name}_fold{fold}.json"
+        path = ROOT / f"runs/hw_values_{name}_fold{fold}_shots{a.shots}.json"
         spec = a.device + (f"+fold{fold}" if fold > 1 else "")
         led = Ledger(path) if path.exists() else Ledger.new(path, spec, budget=60.0, job_cap=60)
         if not led.state["plies"]:
             bits = led.journal(on_wait=on_wait).run([board_job(net, x.reshape(M * P, A))], a.shots)[0]
             index = bits @ (1 << np.arange(net.n))
-            led.finish(dict(outcomes=["".join(f"{b:02x}" for b in row) for row in index]))
-        index = np.array([[int(row[i:i + 2], 16) for i in range(0, len(row), 2)] for row in led.state["plies"][0]["outcomes"]])
-        v, e = read(net, (index[:, :, None] >> np.arange(net.n)) & 1, who)
+            led.finish(dict(counts=[np.bincount(row, minlength=2 ** net.n).tolist() for row in index]))
+        counts = np.array(led.state["plies"][0]["counts"])
+        v = (counts * net.c[who]).sum(1) / a.shots
+        e = np.sqrt(((counts * net.c[who] ** 2).sum(1) / a.shots - v ** 2) / a.shots)
         slope, shift = np.polyfit(exact, v, 1)
         board, true = v.reshape(M, P).mean(0), exact.reshape(M, P).mean(0)
         out.append(dict(fold=fold, device=led.state["device"], jobs=[c.get("job_id") for c in led.state["calls"]],
                         layout=[c.get("layout") for c in led.state["calls"]], seconds=led.state["qpu_seconds"], shots=a.shots,
                         slope=float(slope), shift=float(shift), rms=float(np.sqrt(np.mean((v - exact) ** 2))), shot_noise=float(np.sqrt(np.mean(e ** 2))),
                         correlation=float(np.corrcoef(v, exact)[0, 1]), board_correlation=float(np.corrcoef(board, true)[0, 1]),
-                        exact=exact.round(5).tolist(), measured=v.round(5).tolist(), outcomes=led.state["plies"][0]["outcomes"]))
-        print({k: round(v, 4) if isinstance(v, float) else v for k, v in out[-1].items() if k not in ("exact", "measured", "outcomes")}, flush=True)
+                        exact=exact.round(5).tolist(), measured=v.round(5).tolist(), counts=led.state["plies"][0]["counts"]))
+        print({k: round(v, 4) if isinstance(v, float) else v for k, v in out[-1].items() if k not in ("exact", "measured", "counts")}, flush=True)
     return dict(positions=[p.fen for p in ps], runs=out)
 
 
@@ -238,7 +239,7 @@ def learn(a, name):
     path = ROOT / f"runs/hw_learn_{name}.json"
     start = list(checkpoints())[a.start]
     net = Net.load(checkpoints()[start]).member(0)
-    t = Trainer(path) if path.exists() else Trainer.start(path, a.device, net, games=32, batch=32, shots=64, lr=3e-3, seed=a.seed,
+    t = Trainer(path) if path.exists() else Trainer.start(path, a.device, net, games=a.play, batch=a.batch, shots=a.shots, lr=3e-3, seed=a.seed,
                                                           budget=a.budget, job_cap=120, copies=17)
     while int(t.brain["step"]) < a.updates:
         log = t.update(on_wait=on_wait)
@@ -265,13 +266,15 @@ if __name__ == "__main__":
     ap.add_argument("part", choices=["values", "games", "learn"])
     ap.add_argument("--device", default="sim:1")
     ap.add_argument("--confirm", action="store_true", help="allow real QPU jobs")
-    ap.add_argument("--shots", type=int, default=128)
+    ap.add_argument("--shots", type=int, default=1024)
     ap.add_argument("--positions", type=int, default=64)
     ap.add_argument("--folds", type=int, nargs="+", default=[1, 3, 5])
     ap.add_argument("--games", type=int, default=20)
     ap.add_argument("--rival", type=int, default=2, help="depth of the material search")
     ap.add_argument("--engine", type=int, help="play Fairy-Stockfish at this skill level instead")
     ap.add_argument("--replies", type=int, default=0, help="measure the answers to this many of the best moves in a second job")
+    ap.add_argument("--play", type=int, default=32, help="learn: games played side by side")
+    ap.add_argument("--batch", type=int, default=32, help="learn: gradients measured per update")
     ap.add_argument("--updates", type=int, default=120)
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
@@ -280,5 +283,7 @@ if __name__ == "__main__":
     if a.device.startswith("ibm:") and not a.confirm:
         sys.exit("This uses QPU time; add --confirm.")
     name = re.sub(r"[^A-Za-z0-9_]", "", a.device.replace("ibm:", "").replace("results/calibration_", "").replace(".json", "")) + (f"_seed{a.seed}" if a.seed else "") + (f"_engine{a.engine}" if a.engine is not None else "") + (f"_replies{a.replies}" if a.replies else "")
+    if a.part == "learn":
+        name += f"_{a.play}x{a.batch}x{a.shots}x{a.updates}"
     result = globals()[a.part](a, name)
     (ROOT / f"results/shogi_hw_{a.part}_{name}.json").write_text(json.dumps(result, indent=1))
