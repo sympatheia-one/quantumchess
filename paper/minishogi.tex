@@ -27,7 +27,7 @@ problems with a proof checked by computer~\cite{erdos}. In May came a counterexa
 
 That made us want to try something much smaller in the same spirit: a problem with exact rules, where claims can be checked, that runs on real quantum hardware, and that you can sit down and play against. This is the result.
 
-We claim no quantum advantage and no original research. The ideas belong to the authors we cite, and the credit is theirs. Our own theorems are short exercises next to the proofs above, and no proof assistant has checked them. Please read the paper as a playful way to close 2026, a year of remarkable progress in quantum technology across all modalities and approaches.
+We claim no quantum advantage. The methods belong to the authors we cite, and the credit is theirs. What we add is the complete system, from a reversible circuit for the rules to a player that learned on a QPU, and the experiments that test which of its parts matter, including the quantum ones. Our own theorems are short exercises next to the proofs above, and no proof assistant has checked them. Please read the paper as a playful way to close 2026, a year of remarkable progress in quantum technology across all modalities and approaches.
 
 Our thanks go to IBM Quantum for free access to its machines, and to the Qiskit Advocate community, whose work keeps us engaged and curious about what comes next. The author is not affiliated with IBM. Everything here is provided as is.
 
@@ -107,7 +107,7 @@ add self-play to the same job.
 \emph{Self-play.} Boige et al.~\cite{boige} found in September that plain approximate value iteration, with one-move lookahead and no tree search, competes with AlphaZero-style training on several board games. This suits quantum devices, since one move of
 lookahead is one batch of circuits. We follow their recipe.
 
-None of the parts is ours. This paper documents the assembly and tests it. We did not come across an earlier quantum value function that learns a board game by self-play, or a reversible circuit for a shogi variant, but the search was not exhaustive and we claim no priority. The theorems below are short consequences of known facts, stated so that each step of the construction can be checked.
+The methods in this section are not ours. New here, as far as we know, are the circuit for the rules, the player assembled from these parts, and the measurements on it. We did not come across an earlier quantum value function that learns a board game by self-play, or a reversible circuit for a shogi variant, but the search was not exhaustive and we claim no priority. The theorems below are short consequences of known facts, stated so that each step of the construction can be checked.
 
 \section{The rules fit}\label{sec:rules}
 The rules circuit reads a position and a move and flips one qubit if the move is legal. A position takes 110 qubits: four per square, five for the address of the enemy king, and five that say which pieces we hold. The move takes 11. Two
@@ -121,7 +121,7 @@ and no mate by dropping a pawn.
 \end{theorem}
 The proof is in Appendix~\ref{app:oracle}. By linearity the circuit is then also correct on superpositions of moves and positions.
 
-\begin{figure}[p]\centering\includegraphics[width=\linewidth]{shogi_oracle}
+\begin{figure}[!t]\centering\includegraphics[width=.92\linewidth]{shogi_oracle}
 \caption{The rules circuit that we built and do not run on the QPU. (a) Its registers, with their number of qubits, and its eight steps. A box marks the registers that a step changes, a dot those it reads. (b--d) Three of its \orGates{} gates, for the board of Figure~\ref{fig:circuit}. Each is one $X$ gate with many controls: a filled dot asks for a 1, an open dot for a 0, and the qubit at the bottom flips if all of them agree. Gate (b) fires, because the bishop can go there. Gate (c) does not, because our pawn stands on a2.}\label{fig:oracle}\end{figure}
 
 \paragraph{What the circuit looks like.} Figure~\ref{fig:oracle} shows it. Every rule becomes a gate with many controls. ``A bishop goes from c2 to a4 if b3 is empty and none of our pieces is on a4'' is one gate with \orBishopControls{} controls (b), and there is one such gate for every kind of piece, every origin and every target. Together they are the first step, \orMoveGates{} gates. The circuit then makes the move on its own board, asks along each of the eight directions whether the king is attacked (c),
