@@ -37,20 +37,45 @@ quantum and the more fragile one, so use it to see noise. `duel` is the bare ver
 
 ## Run on an IBM Heron
 
-Save your credentials once with `QiskitRuntimeService.save_account(...)`, then:
+Save your credentials once, on your own machine (never in this repository):
 
-```bash
-quantumchess estimate ibm:ibm_pittsburgh             # circuit sizes, expected fidelity, shots; submits nothing
-quantumchess hardware-study ibm:ibm_pittsburgh --kernel amplitude --positions 2 --folds 1 3 --confirm
-quantumchess play --white ibm:ibm_pittsburgh --black ideal --max-plies 6 --confirm
+```python
+from qiskit_ibm_runtime import QiskitRuntimeService
+QiskitRuntimeService.save_account(token="<API key>", instance="<instance CRN>")
 ```
 
-- Nothing is submitted without `--confirm`; `--max-qpu-seconds` caps each job (default 60).
-- One move is about 5 jobs and 10,000 shots, roughly 3 s of QPU time plus overhead and queueing. Start with the study, not a game.
-- XY4 dynamical decoupling and gate/measurement twirling are on. `+fold3` after a device name triples every CZ: the noise knob on real hardware.
-- Job ids are written to `runs/ibm_jobs.jsonl` before waiting for results.
+**1. Check that the quantum effect survives.** One job per noise level, both queued together:
 
-This path is tested against a simulated Heron backend. **It has not yet been run on a real QPU.**
+```bash
+quantumchess prove ibm:ibm_pittsburgh --confirm --no-wait     # submit; use a machine from your plan, or ibm:least_busy
+quantumchess prove ibm:ibm_pittsburgh --confirm --no-wait     # run again later: prints the results once they are in
+```
+
+Without coherence the good move is measured 12.5 % of the time. If `interference, k=2` is not clearly above that, stop here:
+the player would be a lottery on that machine.
+
+**2. Play a real game.** You against the QPU, as a correspondence game kept in one file:
+
+```bash
+quantumchess match runs/game1.json --device ibm:least_busy --human white --html game1.html --confirm
+```
+
+Type your moves (`e4`, `Nf3`, `O-O`). Each reply takes about five jobs that depend on each other, so it may take minutes or
+hours. Stop with Ctrl-C whenever you like; the same command continues where it stopped, without sending any job twice.
+To fire and forget, add `--no-wait`, and pass your move with `--move Nf3`.
+
+- Only plain jobs are used: no session and no batch, so it works on the Open Plan.
+- `--budget 900` (default) stops the game from submitting after 900 s of QPU time. `--max-qpu-seconds 60` caps each job.
+- Expect very roughly 10-15 s of QPU time per reply, so about 10 minutes for 40 moves. The program prints the real figure after
+  every reply; trust that. `--evaluator exact` scores moves in simulation and saves one job per reply.
+- `--retry` resubmits jobs that ended in an error. Practise for free with `--device noisy:1`.
+
+**3. Noise study** at 1x, 3x and 5x the CZ gates: `quantumchess hardware-study ibm:ibm_pittsburgh --kernel amplitude --positions 2 --confirm`
+
+`quantumchess estimate ibm:ibm_pittsburgh` shows circuit sizes and shots without submitting anything. XY4 dynamical decoupling and
+gate/measurement twirling are on. Job ids are written to `runs/ibm_jobs.jsonl`.
+
+This path is tested against IBM's simulated Heron backends and a mock job queue. **It has not yet been run on a real QPU.**
 
 ## What is and is not quantum here
 
@@ -69,7 +94,9 @@ helps (about half of its circuits at Heron noise); otherwise it samples the ampl
 | `src/quantumchess/value_net.py`, `features.py` | quantum evaluator and its input |
 | `src/quantumchess/devices.py` | ideal, noisy, fake and IBM devices; tiling; CZ folding |
 | `src/quantumchess/brain.py`, `arena.py`, `render.py` | player, arbiter, terminal and HTML views |
+| `src/quantumchess/match.py`, `proof.py` | resumable game against a QPU; hardware test of the paper's predictions |
 | `scripts/verify_claims.py` | checks the paper's theorems numerically |
+| `scripts/self_teach.py`, `generality.py` | looking ahead and learning without a teacher; which findings generalise |
 | `scripts/run_studies.py`, `make_paper.py` | regenerate data, figures and every measured number |
 
 `make_dataset.py` needs a Stockfish binary, `train_value_net.py` needs `pip install -e '.[train]'`, and `make_paper.py` needs

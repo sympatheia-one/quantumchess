@@ -121,6 +121,83 @@ def cmd_hardware_study(a):
     print("saved", a.out)
 
 
+def cmd_prove(a):
+    """Test the paper's predictions on a device: interference and error detection, one job per noise level."""
+    from .proof import report, run
+    guard_hardware((a.device,), a)
+    state, pending = run(a.out, a.device, a.folds, wait=not a.no_wait, job_cap=a.max_qpu_seconds)
+    print(report(state))
+    if pending:
+        print("still pending:", ", ".join(pending), "- run the same command later")
+
+
+def cmd_match(a):
+    """Play against a quantum computer; stop any time and run the same command to continue."""
+    from .match import BudgetSpent, Match, Pending
+    if not Path(a.file).exists():
+        if not a.device:
+            sys.exit(f"{a.file} is new: say which machine to play with --device, e.g. --device ibm:least_busy")
+        m = Match.new(a.file, a.device, human=a.human, kernel=a.kernel, shots=a.shots or 64, value_shots=a.value_shots,
+                      evaluator=a.evaluator, seed=a.seed, budget=a.budget, job_cap=a.max_qpu_seconds, fen=a.fen)
+    else:
+        m = Match(a.file)
+    s = m.state
+    if a.budget_set:
+        s["budget"] = a.budget
+        m.save()
+    guard_hardware((s["device"],), a)
+    if a.retry:
+        print("jobs to resubmit:", m.drop_failed())
+
+    def show(ply, n):
+        g = m.game()
+        first = 1 if chess.Board(s["start"]).turn else 2
+        board = m.board
+        if ply.candidates:
+            print(render.terminal(board, ply, n - 1 + first, g.white, g.black, color=sys.stdout.isatty()), flush=True)
+        if a.html:
+            render.html([g], a.html)
+        if a.pgn:
+            Path(a.pgn).write_text(g.pgn() + "\n")
+
+    waiting = set()
+
+    def on_wait(job_id, status):
+        if (job_id, status) not in waiting:
+            waiting.add((job_id, status))
+            print(f"  job {job_id}: {status.lower()} (Ctrl-C is safe; run the same command to continue)", flush=True)
+
+    pending_move = a.move
+    try:
+        while not m.board.is_game_over(claim_draw=True):
+            if m.human_to_move:
+                if pending_move is None and a.no_wait:
+                    print("your move: add --move, e.g. --move e4")
+                    return
+                if pending_move is None and not s["plies"]:
+                    print(m.board)
+                text, pending_move = pending_move or input("your move: ").strip(), None
+                try:
+                    show(m.human_move(text), len(s["plies"]))
+                except ValueError:
+                    print(f"{text!r} is not a legal move")
+                    if a.move:
+                        return
+            else:
+                show(m.quantum_move(wait=not a.no_wait, on_wait=on_wait), len(s["plies"]))
+                if s["device"].startswith("ibm:"):
+                    print(f"QPU time used: {s['qpu_seconds']:.1f} of {s['budget']:.0f} s")
+        print(m.game().result, m.game().reason)
+    except Pending as e:
+        print(f"{e}. Run the same command later.")
+    except BudgetSpent as e:
+        print(f"Paused: {e}. Continue with a higher --budget when your allowance renews.")
+    except (KeyboardInterrupt, EOFError):
+        print("\nSaved. Run the same command to continue.")
+    except RuntimeError as e:
+        sys.exit(str(e))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(prog="quantumchess", description=__doc__)
     sub = ap.add_subparsers(required=True)
@@ -154,7 +231,27 @@ def main(argv=None):
     p.add_argument("--positions", type=int, default=4)
     p.add_argument("--folds", type=int, nargs="+", default=[1, 3, 5])
     p.add_argument("--out", default="results/hardware.json")
+    p = add("prove", cmd_prove)
+    p.add_argument("device")
+    p.add_argument("--folds", type=int, nargs="+", default=[1, 3])
+    p.add_argument("--no-wait", action="store_true")
+    p.add_argument("--out", default="results/hardware_proof.json")
+    p = add("match", cmd_match)
+    p.set_defaults(shots=None, value_shots=256)
+    p.add_argument("file", help="the game file, e.g. runs/game1.json; created if new")
+    p.add_argument("--device", help="ibm:least_busy, ibm:NAME, noisy:1 (to practise), ...")
+    p.add_argument("--human", choices=("white", "black"), default="white")
+    p.add_argument("--evaluator", choices=("quantum", "exact"), default="quantum",
+                   help="exact: score moves in simulation, one job per move fewer")
+    p.add_argument("--move", help="your move (e4, Nf3, e2e4), instead of being asked")
+    p.add_argument("--no-wait", action="store_true", help="submit and leave; run again to collect")
+    p.add_argument("--retry", action="store_true", help="resubmit jobs that ended in an error")
+    p.add_argument("--budget", type=float, default=900, help="stop submitting after this many QPU seconds")
+    p.add_argument("--seed", type=int, default=0)
+    p.add_argument("--html")
+    p.add_argument("--pgn")
     a = ap.parse_args(argv)
+    a.budget_set = any(x.startswith("--budget") for x in (sys.argv[1:] if argv is None else argv))
     a.fn(a)
 
 

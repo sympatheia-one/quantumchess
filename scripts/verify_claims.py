@@ -174,6 +174,60 @@ def _faults(kernel, target, circuit=None):
     return out
 
 
+def _tree(rng, spread):
+    """A random policy over 4 moves, opponent policy over 4 replies and values in (0, 1], as one 16-slot slate."""
+    pi, q = rng.dirichlet(np.ones(4)), rng.dirichlet(np.ones(4), size=4)
+    v = np.exp(-spread * rng.random((4, 4)))
+    p = pi[:, None] * q * v
+    return pi, (q * v).sum(1), Slate(list(range(16)), np.log(p.ravel()))
+
+
+@claim
+def lookahead_improves_policy(a):
+    """Lookahead theorem: with slots policy*reply*value, accepted moves follow pi*W/E[W] for every k, and the
+    expected value rises by exactly Var(W)/E(W); t rounds concentrate on the best move at the stated rate."""
+    rng, worst, least = np.random.default_rng(5), 0.0, 1.0
+    for k, _ in itertools.product((0, 1, 2), range(10)):
+        pi, W, s = _tree(rng, 2.0)
+        (_, qc, params), = AmplitudeKernel(n=4, iterations=k).jobs([s])
+        probs, bits = dist(qc.assign_parameters(params))
+        flag = bits[:, 4] == 1
+        got = np.bincount((bits[flag][:, :4] @ (1 << np.arange(4))) // 4, probs[flag], 4)
+        got /= got.sum()
+        mean, var = pi @ W, pi @ W ** 2 - (pi @ W) ** 2
+        worst = max(worst, abs(got - pi * W / mean).max(), abs(got @ W - mean - var / mean))
+        least = min(least, got @ W - mean)
+        best, rho = W.argmax(), np.sort(W)[-2] / W.max()
+        for t in (1, 5, 20):
+            pt = pi * W ** t / (pi @ W ** t)
+            worst = max(worst, 1 - (1 / pi[best] - 1) * rho ** t - pt[best])
+    return worst < 1e-9 and least > 0, {"cases": 30, "max_deviation": worst, "smallest_improvement": least}
+
+
+@claim
+def improvement_survives_noise(a):
+    """Lookahead theorem, noisy part: E_noisy[W] >= w E'[W] with w = FS/(FS+1-F), so the policy still improves
+    whenever Var(W)/E(W)^2 > (1-F)/(FS)."""
+    from quantumchess.devices import open_device
+    rows, ok = [], True
+    for lam, spread, k in itertools.product((0.3, 1, 3, 10), (2.0, 8.0), (0, 1)):
+        rng, dev, kernel = np.random.default_rng(6), open_device(f"noisy:{lam}", seed=6), AmplitudeKernel(n=4, iterations=k)
+        margin, promised, improved, promised_ok = 1.0, 0, 0, 0
+        for _ in range(12):
+            pi, W, s = _tree(rng, spread)
+            job, = kernel.jobs([s])
+            got = kernel.decode(dev.run([job], 4000)[0][0], s) // 4
+            F, S = dev.cost(*job[:2]).est_fidelity, kernel.flag_probability(s, k)
+            mean, second = pi @ W, pi @ W ** 2
+            se = W[got].std() / len(got) ** .5
+            margin = min(margin, W[got].mean() - F * S / (F * S + 1 - F) * second / mean + 3 * se)
+            up, sure = W[got].mean() > mean - 3 * se, (second / mean ** 2 - 1) > (1 - F) / (F * S)
+            improved, promised, promised_ok = improved + bool(W[got].mean() > mean), promised + bool(sure), promised_ok + bool(sure and up)
+        rows.append({"noise": lam, "spread": spread, "k": k, "improved_of_12": improved, "promised": promised, "margin": margin})
+        ok &= margin >= 0 and promised_ok == promised
+    return ok, {"rows": rows}
+
+
 @claim
 def code_detects_single_faults(a):
     """Theorem 5: every single-qubit Pauli fault and every readout flip is harmless or detected;

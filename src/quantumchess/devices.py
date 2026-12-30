@@ -359,22 +359,45 @@ class RuntimeDevice(Device):
             self._compiled[key, "tiled", rows] = (tile_circuit(self.compiled(key, circuit), places), len(places))
         return self._compiled[key, "tiled", rows]
 
-    def _run(self, jobs, shots):
-        """One Runtime job. Multi-row jobs are tiled over the chip to save QPU time."""
-        plan, out = [], []
+    def submit(self, jobs, shots):
+        """Send one Runtime job. Returns (job, layout); layout is plain data, enough to read the result later.
+
+        Multi-row jobs are tiled over the chip to save QPU time.
+        """
+        plan, layout = [], []
         for key, qc, params in jobs:
-            if self.tile and len(params) > 3:
-                big, copies = self._tiled(key, qc, len(params))
-                rows = -(-len(params) // copies)
-                padded = np.concatenate([params, np.repeat(params[-1:], rows * copies - len(params), axis=0)])
-                plan.append(((key, "tiled", len(params)), big, padded.reshape(rows, -1), copies))
-            else:
-                plan.append((key, qc, params, 1))
-        raw = self._submit([p[:3] for p in plan], shots)
-        for (key, qc, params), (_, _, _, copies), bits in zip(jobs, plan, raw):
-            out.append(bits.reshape(bits.shape[0], shots, copies, qc.num_clbits).transpose(0, 2, 1, 3)
-                       .reshape(-1, shots, qc.num_clbits)[: len(params)])
+            copies = 1
+            rows = len(params)
+            if self.tile and rows > 3:
+                big, copies = self._tiled(key, qc, rows)
+                full = -(-rows // copies)
+                params = np.concatenate([params, np.repeat(params[-1:], full * copies - rows, axis=0)]).reshape(full, -1)
+                key, qc = (key, "tiled", rows), big
+            plan.append((key, qc, params))
+            layout.append([rows, copies])
+        return self._submit(plan, shots), layout
+
+    def gather(self, job, jobs, layout, shots):
+        """Wait for `job` and undo the tiling. `layout` must be the one returned by submit."""
+        result, out = job.result(), []
+        if not self.is_local:
+            try:
+                self.qpu_seconds += float(job.usage())
+            except Exception:  # usage is informational; never lose results over it
+                pass
+        for (_, qc, _), (rows, copies), pub in zip(jobs, layout, result):
+            bits = pub.data.meas.to_bool_array(order="little").astype(np.uint8)
+            out.append(bits.reshape(-1, shots, copies, qc.num_clbits).transpose(0, 2, 1, 3)
+                       .reshape(-1, shots, qc.num_clbits)[:rows])
         return out
+
+    def attach(self, job_id: str):
+        """A job submitted earlier, possibly by another process."""
+        return self.backend.service.job(job_id)
+
+    def _run(self, jobs, shots):
+        job, layout = self.submit(jobs, shots)
+        return self.gather(job, jobs, layout, shots)
 
     def compiled(self, key, circuit):
         # tiled circuits are already in ISA form
@@ -393,17 +416,7 @@ class RuntimeDevice(Device):
         job = self._sampler.run(pubs, shots=shots)
         if not self.is_local:
             self._record(job, len(pubs), shots)
-        result = job.result()
-        if not self.is_local:
-            try:
-                self.qpu_seconds += float(job.usage())
-            except Exception:  # usage is informational; never lose results over it
-                pass
-        out = []
-        for (key, qc, params), pub in zip(jobs, result):
-            bits = pub.data.meas.to_bool_array(order="little").astype(np.uint8)
-            out.append(bits.reshape(len(params), shots, qc.num_clbits))
-        return out
+        return job
 
     def _record(self, job, pubs, shots):
         """Persist the job id before waiting, so results survive a lost connection."""

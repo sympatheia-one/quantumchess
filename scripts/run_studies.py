@@ -1,7 +1,7 @@
 """Regenerate every number in the paper. Sections are independent:
 
     python scripts/run_studies.py positions paired controls amplification kernels games opponents \
-        interference generations baseline usage
+        interference generations baseline usage rematch
 """
 import json
 import sys
@@ -29,6 +29,12 @@ def games():
     """Noisy brain vs an ideal copy of itself, bare and error-detected: 16 games per level."""
     cells = [dict(kernel=k, noise=n, seed=s, opening=s // 2 % 8, foe="ideal")
              for k in ("amplitude", "duel422") for n in (0, 1, 10, 30) for s in range(16)]
+    return run(st.game_cell, cells)
+
+
+def rematch():
+    """80 fresh games each at zero and Heron noise against an ideal copy: `games` was too small to tell them apart."""
+    cells = [dict(kernel="duel422", noise=n, seed=s, opening=s // 2 % 8, foe="ideal") for n in (0, 1) for s in range(16, 96)]
     return run(st.game_cell, cells)
 
 

@@ -195,16 +195,61 @@ def games():
             macro({"amplitude": "gAmp", "duel422": "gCode"}[k] + {0: "Zero", 1: "One", 10: "Ten", 30: "Thirty"}[n], pct(m, 0))
         lines.append("\\addlinespace")
     Path("paper/table_games.tex").write_text("\n".join(lines[:-1]) + "\n")
+    lines, attr = [], load("generality")["attribution"]
+    for who, src in (("quantum, Heron noise", None), ("classical argmax", "argmax"), ("coin flips", "coin")):
+        for f, lab in (("random", "random legal mover"), ("minimax1", "1-ply material search"), ("minimax2", "2-ply material search")):
+            rows = [r for r in (attr if src else load("opponents")) if r["foe"] == f and (src is None or r["hero"] == src)]
+            m, lo, hi, cnt = score(rows)
+            w, dr = sum(r["score"] == 1 for r in rows), sum(r["score"] == 0.5 for r in rows)
+            lines.append(f"{who} & {lab} & {cnt} & {w}/{dr}/{cnt - w - dr} & {pct(m, 0)} & [{pct(lo, 0)}, {pct(hi, 0)}] \\\\")
+            if src is None and f == "minimax2":
+                macro("vsTwo", pct(m, 0))
+        lines.append("\\addlinespace")
+    Path("paper/table_opponents.tex").write_text("\n".join(lines[:-1]) + "\n")
+
+
+def generality():
+    """Which findings hold outside the case they were found in."""
+    g = load("generality")
+    names = dict(FakeTorino="ROne", FakeMarrakesh="RTwo", FakePittsburgh="RThree")
     lines = []
-    for f, lab in (("random", "random legal mover"), ("minimax1", "1-ply material search"), ("minimax2", "2-ply material search")):
-        rows = [r for r in load("opponents") if r["foe"] == f]
-        m, lo, hi, cnt = score(rows)
-        w, dr = sum(r["score"] == 1 for r in rows), sum(r["score"] == 0.5 for r in rows)
-        mates = sum(r["reason"] == "checkmate" and r["score"] == 1 for r in rows)
-        lines.append(f"{lab} & {cnt} & {w}/{dr}/{cnt - w - dr} & {mates} & {pct(m, 0)} & [{pct(lo, 0)}, {pct(hi, 0)}] \\\\")
-        macro({"random": "vsRandom", "minimax1": "vsOne", "minimax2": "vsTwo"}[f], pct(m, 0))
-        macro({"random": "vsRandomRec", "minimax1": "vsOneRec", "minimax2": "vsTwoRec"}[f], f"{w} wins, {dr} draws, {cnt - w - dr} losses")
-    Path("paper/table_opponents.tex").write_text("\n".join(lines) + "\n")
+    for n in (2, 3, 4, 5):
+        for M in (1, 2):
+            if n == 2 and M == 2:                    # sin^2(theta) = 1/2 is a fixed point: nothing to amplify
+                continue
+            cells = []
+            for snap, tag in names.items():
+                b = max((r for r in g["scaling"] if (r["snapshot"], r["n"], r["M"]) == (snap, n, M)), key=lambda r: r["p_good"])
+                cells.append(f"{pct(b['p_good'], 0)} ({b['k']})")
+                if (n, M) == (5, 1):
+                    macro("scale" + tag, f"{b['p_good'] / b['incoherent']:.1f}")
+            lines.append(f"{2 ** n} & {M} & {pct(M / 2 ** n)} & " + " & ".join(cells) + " \\\\")
+    Path("paper/table_scale.tex").write_text("\n".join(lines) + "\n")
+    lines = []
+    for n in (2, 3, 4, 5, 6):
+        a, b = (next(r for r in g["size"] if (r["n"], r["k"]) == (n, k)) for k in (0, 1))
+        lines.append(f"{2 ** n} & {n + 1} & {a['cz']} & {pct(a['policy_error'])} & {b['cz']} & {pct(b['policy_error'])} & {b['fidelity']:.2f} \\\\")
+    Path("paper/table_size.tex").write_text("\n".join(lines) + "\n")
+    real = {r["k"]: r for r in g["real_slates"] if r["noise"] == 1}
+    for k, t in ((0, "Zero"), (1, "One")):
+        macro("realAcc" + t, pct(real[k]["acceptance"], 0))
+        macro("realErr" + t, pct(real[k]["policy_error"]))
+    for x, t in ((1, "One"), (3, "Three")):
+        v = {k: np.array([r["win_loss"] for r in g["play_ablation"] if r["noise"] == x and r["k"] == k], float) for k in ("auto", "off")}
+        d = np.nanmean(v["auto"], 0) - np.nanmean(v["off"], 0)
+        lo, hi = np.quantile(np.random.default_rng(0).choice(d, (20000, len(d))).mean(1), [0.025, 0.975])
+        macro("abl" + t, f"{d.mean():+.3f}")
+        macro("abl" + t + "CI", f"[{lo:+.3f}, {hi:+.3f}]")
+    for i, t in ((2, "Three"), (3, "Four")):
+        macro("shuffle" + t, pct(g["shuffles"][i]["one_sided"], 0))
+    ang = g["angle_information"][0]
+    macro("angleSlate", f"$-${abs(ang['rank_corr_with_slate']):.2f}")
+    macro("anglePosition", f"$-${abs(ang['rank_corr_with_position']):.2f}")
+    macro("angleSlates", f"{ang['slates']:,}")
+    macro("dephPolicy", pct(g["dephased_graded"][0]["policy_error_dephased"]))
+    for snap, tag in names.items():
+        e = {k: np.mean([r["error"] for r in g["code_gain"] if r["kernel"] == k and r["snapshot"] == snap]) for k in ("duel", "duel422")}
+        macro("codeGain" + tag, f"{e['duel'] / e['duel422']:.1f}")
 
 
 def training():
@@ -273,7 +318,7 @@ def circuits():
 if __name__ == "__main__":
     import matplotlib.patheffects  # noqa: F401
     OUT.mkdir(parents=True, exist_ok=True)
-    for fn in (training, evolution, circuits, amplification, code, play_quality, games):
+    for fn in (training, evolution, circuits, amplification, code, play_quality, games, generality):
         try:
             fn()
             print("ok", fn.__name__)

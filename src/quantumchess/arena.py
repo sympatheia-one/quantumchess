@@ -122,6 +122,15 @@ def quantum_move(brain: QuantumBrain, board: chess.Board, rng: random.Random, st
     return rng.choice(legal), thought, illegal, True
 
 
+def quantum_ply(brain: QuantumBrain, board: chess.Board, rng: random.Random, strikes: int = 3) -> tuple[chess.Move, Ply]:
+    """One turn of a quantum player, with everything a replay needs (the caller fills in `fen`)."""
+    move, th, illegal, forced = quantum_move(brain, board, rng, strikes)
+    total, name = max(sum(th.final.values()), 1), lambda p: chess.square_name(p[0]) + chess.square_name(p[1])
+    circuit = {**th.circuit, "slots": [[name(e), ok, p] for e, ok, p in th.circuit["slots"]]}
+    cands = [{"move": name(p), "p": round(c / total, 4), "legal": p in th.legal} for p, c in th.final.most_common(6)]
+    return move, Ply(board.san(move), move.uci(), "", illegal, forced, cands, th.accepted, th.shots, circuit)
+
+
 def play(white, black, *, start: str = chess.STARTING_FEN, max_plies: int = 160, strikes: int = 3,
          seed: int = 0, on_ply=None) -> Game:
     """`strikes` rejected attempts and the arbiter plays a random legal move for the player."""
@@ -129,13 +138,7 @@ def play(white, black, *, start: str = chess.STARTING_FEN, max_plies: int = 160,
     while not board.is_game_over(claim_draw=True) and len(plies) < max_plies:
         player = white if board.turn else black
         if isinstance(player, QuantumBrain):
-            move, th, illegal, forced = quantum_move(player, board, rng, strikes)
-            total = max(sum(th.final.values()), 1)
-            circuit = {**th.circuit, "slots": [[chess.square_name(e[0]) + chess.square_name(e[1]), ok, p]
-                                               for e, ok, p in th.circuit["slots"]]}
-            cands = [{"move": chess.square_name(p[0]) + chess.square_name(p[1]), "p": round(c / total, 4),
-                      "legal": p in th.legal} for p, c in th.final.most_common(6)]
-            ply = Ply(board.san(move), move.uci(), "", illegal, forced, cands, th.accepted, th.shots, circuit)
+            move, ply = quantum_ply(player, board, rng, strikes)
         else:
             move = player.move(board)
             ply = Ply(board.san(move), move.uci(), "", [], False)
