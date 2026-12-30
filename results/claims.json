@@ -38,6 +38,147 @@
   "max_deviation_from_M_over_N": 6.106226635438361e-16,
   "iterations_tested": 20
  },
+ "lookahead_improves_policy": {
+  "claim": "Lookahead theorem: with slots policy*reply*value, accepted moves follow pi*W/E[W] for every k, and the expected value rises by exactly Var(W)/E(W); t rounds concentrate on the best move at the stated rate.",
+  "holds": true,
+  "cases": 30,
+  "max_deviation": 1.429412144204889e-15,
+  "smallest_improvement": 0.001037268444487649
+ },
+ "improvement_survives_noise": {
+  "claim": "Lookahead theorem, noisy part: E_noisy[W] >= w E'[W] with w = FS/(FS+1-F), so the policy still improves whenever Var(W)/E(W)^2 > (1-F)/(FS).",
+  "holds": true,
+  "rows": [
+   {
+    "noise": 0.3,
+    "spread": 2.0,
+    "k": 0,
+    "improved_of_12": 12,
+    "promised": 2,
+    "margin": 0.023157686523602214
+   },
+   {
+    "noise": 0.3,
+    "spread": 2.0,
+    "k": 1,
+    "improved_of_12": 12,
+    "promised": 3,
+    "margin": 0.024245024665004892
+   },
+   {
+    "noise": 0.3,
+    "spread": 8.0,
+    "k": 0,
+    "improved_of_12": 12,
+    "promised": 11,
+    "margin": 0.003944412687914892
+   },
+   {
+    "noise": 0.3,
+    "spread": 8.0,
+    "k": 1,
+    "improved_of_12": 12,
+    "promised": 12,
+    "margin": 0.002716087586244269
+   },
+   {
+    "noise": 1,
+    "spread": 2.0,
+    "k": 0,
+    "improved_of_12": 10,
+    "promised": 1,
+    "margin": 0.06268605719531004
+   },
+   {
+    "noise": 1,
+    "spread": 2.0,
+    "k": 1,
+    "improved_of_12": 12,
+    "promised": 0,
+    "margin": 0.07125212567380179
+   },
+   {
+    "noise": 1,
+    "spread": 8.0,
+    "k": 0,
+    "improved_of_12": 12,
+    "promised": 3,
+    "margin": 0.008598243479814248
+   },
+   {
+    "noise": 1,
+    "spread": 8.0,
+    "k": 1,
+    "improved_of_12": 12,
+    "promised": 4,
+    "margin": 0.0067571872481638744
+   },
+   {
+    "noise": 3,
+    "spread": 2.0,
+    "k": 0,
+    "improved_of_12": 8,
+    "promised": 0,
+    "margin": 0.13732492355576625
+   },
+   {
+    "noise": 3,
+    "spread": 2.0,
+    "k": 1,
+    "improved_of_12": 6,
+    "promised": 0,
+    "margin": 0.16404530683688923
+   },
+   {
+    "noise": 3,
+    "spread": 8.0,
+    "k": 0,
+    "improved_of_12": 9,
+    "promised": 1,
+    "margin": 0.015097653263571684
+   },
+   {
+    "noise": 3,
+    "spread": 8.0,
+    "k": 1,
+    "improved_of_12": 9,
+    "promised": 1,
+    "margin": 0.014570594414934723
+   },
+   {
+    "noise": 10,
+    "spread": 2.0,
+    "k": 0,
+    "improved_of_12": 6,
+    "promised": 0,
+    "margin": 0.23414960664764795
+   },
+   {
+    "noise": 10,
+    "spread": 2.0,
+    "k": 1,
+    "improved_of_12": 4,
+    "promised": 0,
+    "margin": 0.2673944274786258
+   },
+   {
+    "noise": 10,
+    "spread": 8.0,
+    "k": 0,
+    "improved_of_12": 6,
+    "promised": 0,
+    "margin": 0.021076583089532946
+   },
+   {
+    "noise": 10,
+    "spread": 8.0,
+    "k": 1,
+    "improved_of_12": 5,
+    "promised": 0,
+    "margin": 0.022232423189033616
+   }
+  ]
+ },
  "code_detects_single_faults": {
   "claim": "Theorem 5: every single-qubit Pauli fault and every readout flip is harmless or detected; only two-qubit faults of the three encoding gates can slip through.",
   "holds": true,

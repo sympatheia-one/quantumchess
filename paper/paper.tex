@@ -8,313 +8,355 @@
 \newcommand{\ket}[1]{|#1\rangle}\newcommand{\bra}[1]{\langle#1|}
 \graphicspath{{figures/}}\input{numbers}
 \makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
-\title{Chess played by interference:\\a rules oracle, an amplitude-encoded policy,\\and what noise does to them}
+\title{How to play chess by interference\\on a noisy quantum computer}
 \author{quantumchess project}\date{December 2026}
 \begin{document}\maketitle
 \begin{abstract}\noindent
-We describe a chess player whose moves are measured, not computed: the rules of chess are a reversible quantum oracle,
-candidate moves are scored by a quantum circuit, and legality and value are stored together in the amplitudes of a small
-register from which the move is sampled. We prove that without noise an illegal move has probability exactly zero, that
-amplitude amplification sharpens the choice without distorting it, that the same circuit stripped of coherence cannot
-amplify at all, and that a [[4,2,2]]-encoded version discards every single-qubit fault. The statements are also checked
-numerically. In simulation with IBM Heron r3 calibration data, interference raises the chance of measuring the one good move
-among eight from 12.5\% to \ampHeronThree; error detection cuts the error of a move decision from \duelErr{} to \codeErr, a
-figure we predict from calibration data with no fitted parameter; and the error-detected player at Heron noise scores
-\vsTwo{} against a two-ply classical search. We are equally explicit about what is \emph{not} shown: there is no quantum
-speed-up at this size, the quantum evaluator is no better than a linear model, and nothing here has yet run on a real QPU.
+We build a chess player that picks its moves by measuring small quantum circuits, and we work out which parts of it are quantum, how much noise it survives, and what it costs.
+The full rules of chess fit in a reversible circuit with 555 logical qubits and 182{,}141 Toffolis, which we check against a classical library on \oracleAnswers{} inputs. That circuit is far too big for
+present hardware, so on a noisy device we precompute it and run the final choice as Grover searches over four to eight moves. In simulations with IBM Heron r3 calibration data, the one good move among eight comes out
+\ampHeronThree{} of the time; the same circuit without coherence gives 12.5\%. Encoding the four-move search in the [[4,2,2]] code cuts its error from \duelErr{} to \codeErr. We then load a move, the likely reply and
+the outcome into one register, prove that measuring it improves the policy it started from (and give a noise level below which this is guaranteed), and use it to train the player from random weights.
+At Heron noise it goes from giving away \learnStart{} in win probability per move to \learnHeron; the same network trained on Stockfish reaches \learnTeacher. There is no speed-up here. A classical program with the same move scores plays at
+least as well, and we estimate that listing the legal moves on a laptop is four to six orders of magnitude faster than running our oracle would be. No experiment in this paper used a real quantum processor.
 \end{abstract}
 
-\section{What makes this a quantum player}\label{sec:why}
-A traditional chess computer lists legal moves, gives each a number and returns the largest. Ours differs in three ways
-that can be tested, and Table~\ref{tab:why} names the experiment that would have refuted each.
+\section{Introduction}
+Chess programs list the legal moves, score them, and play the best one. We wanted to know what happens if the last step, and as much as possible of the others, is done by a quantum circuit of the kind that runs today.
+Doing it badly is easy. Noise can make a broken circuit look creative, and a classical pre-computation can quietly do all the work while a few qubits take the credit. So we attach a control to every claim
+(Table~\ref{tab:why}). The most useful one is a coin: run the whole program unchanged, but replace the quantum device with fair random bits.
 
 \begin{table}[h]\centering\small
-\begin{tabular}{p{4.7cm}p{5.4cm}p{4.6cm}}\toprule
-Claim & How it could have failed & Outcome\\\midrule
-The rules act on a superposition of all 4096 from--to pairs at once & any wrong answer among \oracleAnswers{} oracle outputs, or work qubits left dirty & no error (Thm.~\ref{thm:oracle})\\\addlinespace
-Interference makes the choice & the circuit without coherence amplifies too, or Heron noise wipes the effect out & 12.5\% without coherence, \ampHeronThree{} with it at Heron noise (Prop.~\ref{prop:deph}, Fig.~\ref{fig:amp})\\\addlinespace
-Quantum error detection protects a decision & the encoded decision is no better than the bare one & \codeGain$\times$ fewer errors at Heron noise (Thm.~\ref{thm:code}, Fig.~\ref{fig:code})\\\bottomrule
-\end{tabular}\caption{Three claims and the tests that could have refuted them.}\label{tab:why}\end{table}
+\begin{tabular}{p{4.6cm}p{5.2cm}p{4.9cm}}\toprule
+Claim & What would have refuted it & What happened\\\midrule
+One circuit applies the rules to all 4096 from--to pairs in superposition & a wrong answer among \oracleAnswers{} outputs, or a work qubit left dirty & none (Thm.~\ref{thm:oracle})\\\addlinespace
+Interference picks the move & the circuit works without coherence, or stops working at Heron noise & 12.5\% without coherence, \ampHeronThree{} with it (Prop.~\ref{prop:deph}, Fig.~\ref{fig:amp})\\\addlinespace
+Error detection pays for itself & the encoded search is no better than the bare one & \codeGain$\times$ fewer errors, \codeAccept{} of shots kept (Thm.~\ref{thm:code}, Fig.~\ref{fig:code})\\\addlinespace
+Measured lookahead teaches the player & coin flips teach it too, or ignoring the reply does & \learnHeron{} lost per move, against \learnCoin{} and \learnGreedy{} (Thm.~\ref{thm:ahead}, Fig.~\ref{fig:learn})\\\bottomrule
+\end{tabular}\caption{The claims of this paper and their controls. All noise is simulated.}\label{tab:why}\end{table}
 
-\paragraph{What we do not claim.} (i) \emph{No speed-up.} At this size a classical compiler evaluates the oracle and
-the scores before loading them, so a laptop already knows the answer; a conventional engine is far stronger.
-(ii) \emph{No advantage from the quantum evaluator.} It matches, but does not beat, a six-weight linear model
-(Table~\ref{tab:train}). (iii) \emph{No playing strength from the circuits.} A classical player that simply takes the
-highest of the same scores does at least as well (Table~\ref{tab:opp}). (iv) \emph{No hardware result.} Noise is simulated from calibration snapshots of Heron
-processors. The hardware path is implemented and tested against a simulated backend, and Section~\ref{sec:hw} states what
-a real run should show. The quadratic saving of Corollary~\ref{cor:grover} is a statement about oracle calls and needs a
-fault-tolerant machine.
+\paragraph{What this paper is not.} It is not a claim of quantum advantage. On a small device a classical computer evaluates the rules and the scores before the circuit is loaded, so the laptop already knows the
+answer the circuit is about to find. The quantum evaluator performs like a linear model with six weights (Table~\ref{tab:train}). The playing strength comes from the scores, not from the circuits (Table~\ref{tab:opp}).
 
-\section{Relation to recent work}
-Stenzel et al.~\cite{stenzel} use chess positions as a QAOA benchmark, and Hu et al.~\cite{hu} give a quantum Monte Carlo
-tree search with a two-move, four-leaf experiment on IBM hardware; neither enforces the rules in the circuit or plays
-games. Three hardware findings shaped the design. On Heron processors five-qubit Grover search peaks \emph{below} the textbook
-iteration count, at 0.38 success with 402 two-qubit gates on the r3 generation~\cite{tenev}, and gains flatten by 163 CZ
-gates on r2~\cite{prism}; we therefore keep circuits to a few dozen CZ and choose the iteration count from the error rate.
-Error handling must act on single shots, because a move is one sample: this rules out expectation-value mitigation and
-favours repetition-coded readout~\cite{czaban} and post-selected [[4,2,2]] codes, which improved local observables on
-\texttt{ibm\_boston}~\cite{froland}. Loading classical data and trainability remain the main obstacles for quantum machine
-learning~\cite{candelori}, so our evaluator is shallow and its input is six numbers. Sequential Grover-type state
-preparation~\cite{xu} is an alternative loader for larger slates. Amplitude amplification is due to Brassard et
-al.~\cite{brassard}, the multiplexed rotation to M\"ott\"onen et al.~\cite{mottonen}, data re-uploading to P\'erez-Salinas
-et al.~\cite{perez}, and the [[4,2,2]] code to Grassl et al.~\cite{grassl}.
+\section{Prior work, and what we add}
+\emph{Grover search with this code.} Pokharel and Lidar~\cite{pokharel} ran the two-qubit Grover search in the [[4,2,2]] code on two IBM processors in 2022. On one of them, error detection together with readout mitigation reached 99.5\% success, about ten times fewer
+failures than two bare qubits. Our encoded search is theirs in all essentials. We add an error budget from calibration data, results for three Heron generations, and its use as a component. That a gain of this kind
+has been measured is the best evidence we have that our \codeGain$\times$ (without mitigation) is not an artefact of the noise model. Twenty-one blocks of the code have since run side by side on \texttt{ibm\_boston}~\cite{froland}.
+
+\emph{Grover search on Heron.} Five-qubit searches on Heron peak below the textbook iteration count, at 0.38 success and 402 two-qubit gates on r3~\cite{tenev}; gains flatten by 163 CZ on r2~\cite{prism}. This is why
+our circuits stay below a few dozen CZ. That Grover's algorithm consumes coherence is known~\cite{shi}; Proposition~\ref{prop:deph} is an elementary version that serves as our control.
+
+\emph{Quantum learning agents.} Storing a policy in amplitudes and sharpening it with Grover steps goes back to Dong et al.~\cite{dong}; Paparo et al.~\cite{paparo} proved a quadratic speed-up in deliberation time for a class of
+agents, Saggio et al.~\cite{saggio} showed a learning speed-up with photons, and Wiedemann et al.~\cite{wiedemann} built policy iteration from amplitude estimation and Grover search. The update in
+Theorem~\ref{thm:ahead}(a) is Dayan and Hinton's relative payoff procedure~\cite{dayan}, the root of reward-weighted regression~\cite{peters}, and the training loop is expert iteration~\cite{anthony}. We add the noise condition of
+Theorem~\ref{thm:ahead}(c) and a test of the whole loop at device noise.
+
+\emph{Game trees.} Quantum algorithms evaluate a min--max tree with $N$ leaves in $N^{1/2+o(1)}$ queries~\cite{cleve}. Hu et al.~\cite{hu} give a quantum Monte Carlo tree search and ran a tree with two moves and four leaves on an IBM
+processor. We do not improve on either.
+
+\emph{Chess.} Stenzel et al.~\cite{stenzel} use chess positions as QAOA benchmarks in noiseless simulation. ``Quantum chess''~\cite{cantwell} usually means a different game, in which the pieces are in superposition; here the
+board is ordinary and only the player is quantum. We know of no earlier reversible circuit for the complete rules, but our search for one was not exhaustive.
 
 \section{The rules of chess as an oracle}
-The position occupies 394 data qubits (own and enemy occupancy, piece types, own king, castling rights, en-passant file),
-always seen from the side to move. The move is $\ket{f}\ket{t}$, six qubits each. The circuit $B$ (1) decodes $f,t$ to one-hot
-lines; (2) counts attackers of the castling squares; (3) flips a \emph{pseudo} bit if geometry, blockers and special
-conditions allow the move; (4) plays the move on the data qubits; and (5) counts attackers of the own king. A final gate $C$ flips the
-output if \emph{pseudo} is set and the count is zero, after which $B^{-1}$ runs. It has 555 qubits, 49{,}417 gates and 182{,}141 Toffolis.
+The position occupies 394 data qubits (own and enemy occupancy, piece types, own king, castling rights, en-passant file), always seen from the side to move. The move is $\ket{f}\ket{t}$, six qubits each. The circuit $B$
+(1) decodes $f,t$ to one-hot lines; (2) counts attackers of the castling squares; (3) flips a \emph{pseudo} bit if geometry, blockers and special conditions allow the move; (4) plays the move on the data qubits; and (5) counts
+attackers of the own king. A final gate $C$ flips the output if \emph{pseudo} is set and the count is zero, after which $B^{-1}$ cleans up. The total is 555 qubits, 49{,}417 multi-controlled gates, or 182{,}141 Toffolis.
+We made no serious attempt to optimise it. Promotions are always to a queen, and draws by repetition or the fifty-move rule are left to the arbiter.
 
 \begin{theorem}[Rules oracle]\label{thm:oracle}
 $U=B^{-1}CB$ is a permutation with $U^2=1$ that maps $\ket{f,t}\ket{b}\ket{0}\ket{y}$ to
-$\ket{f,t}\ket{b}\ket{0}\ket{y\oplus \mathrm{legal}_b(f,t)}$ for every encoded position $b$, hence also acts correctly on superpositions of
-moves and of positions.
+$\ket{f,t}\ket{b}\ket{0}\ket{y\oplus \mathrm{legal}_b(f,t)}$ for every encoded position $b$, hence also acts correctly on superpositions of moves and of positions.
 \end{theorem}
 \begin{proof}
-Every gate is an $X$ with positive or negative controls, so it is a self-inverse permutation and $B^{-1}$ is $B$ reversed.
-$C$ targets only the output, which $B$ never touches, so $U^2=B^{-1}C^2B=1$ and all other qubits are restored. For the value,
-the gates of step (3) carry controls on distinct $(f,t,\text{piece type})$, and at most one of ``push'', ``capture'' and
-``en passant'' holds for a pawn move since they need the target empty, enemy-occupied, or empty with the en-passant bit on a diagonal. So at most
-one fires and XOR equals OR. Step (5) must not overflow its 5-bit counter: a square is attacked along at most 8 rays and
-from at most 8 knight squares, so the count is at most $16<32$. The castling counters add two back-rank squares, each with at
-most 5 rays and 4 knight squares, at most $18<32$. Hence ``count $=0$'' means ``not attacked'', and the output flips iff the move is
-pseudo-legal and leaves the king safe, which are the rules of chess. Linearity extends this to superpositions.
+Every gate is an $X$ with positive or negative controls, so it is a self-inverse permutation and $B^{-1}$ is $B$ reversed. $C$ targets only the output, which $B$ never touches, so $U^2=B^{-1}C^2B=1$ and all other qubits are
+restored. For the value, the gates of step (3) carry controls on distinct $(f,t,\text{piece type})$, and at most one of ``push'', ``capture'' and ``en passant'' holds for a pawn move since they need the target empty,
+enemy-occupied, or empty with the en-passant bit on a diagonal. So at most one fires and XOR equals OR. Step (5) must not overflow its 5-bit counter: a square is attacked along at most 8 rays and from at most 8 knight squares, so
+the count is at most $16<32$. The castling counters add two back-rank squares, each with at most 5 rays and 4 knight squares, at most $18<32$. Hence ``count $=0$'' means ``not attacked'', and the output flips iff the move is
+pseudo-legal and leaves the king safe. Linearity extends this to superpositions.
 \end{proof}
-The case analysis is short but easy to get wrong in code, so we also simulated the gate list on all 4096 moves in \oraclePositions{}
-positions (\oracleChecks{} with check, \oracleEP{} with a legal en-passant capture, \oracleCastling{} with castling, \oraclePromotion{} with promotion) and
-compared with the independent \texttt{python-chess} library: \oracleAnswers{} answers, no mismatch, all work qubits clean.
+That a reversible circuit exists is no surprise, since one exists for anything computable. The work is in getting it right. We simulated the gate list on all 4096 moves in \oraclePositions{} positions (\oracleChecks{} with check,
+\oracleEP{} with a legal en-passant capture, \oracleCastling{} with castling, \oraclePromotion{} with promotion) and compared with the independent \texttt{python-chess} library: \oracleAnswers{} answers, no mismatch, all work qubits clean.
 
 \begin{corollary}\label{cor:grover}
-With $L$ legal moves, $k$ rounds of amplitude amplification measure a legal move with probability $\sin^2((2k+1)\theta)$,
-$\sin^2\theta=L/4096$. From the opening position ($L=20$) eleven oracle calls give 99.9\%; blind classical probing needs
-$4097/21\approx195$ expected calls.
+With $L$ legal moves, $k$ rounds of amplitude amplification measure a legal move with probability $\sin^2((2k+1)\theta)$, $\sin^2\theta=L/4096$. From the opening position ($L=20$) eleven oracle calls give 99.9\%.
 \end{corollary}
 
+\paragraph{What it would cost.} Eleven calls are 2.0 million Toffolis. Run one after another at a reaction time of 10\,$\mu$s, a common assumption for superconducting machines~\cite{gidney}, that is 20 seconds for one random legal move; \texttt{python-chess} lists all
+twenty in 15\,$\mu$s. Running a hundred Toffolis in parallel would still leave a factor of ten thousand. Drawing random pairs until one is legal takes 195 tries on average, so eleven quantum calls do beat that, but nobody generates chess
+moves that way. This is the usual fate of quadratic speed-ups on small problems~\cite{babbush}. The oracle becomes interesting only inside a search too deep to enumerate.
+
 \section{Storing a decision in amplitudes}
-A 555-qubit circuit does not fit the 155 qubits available to us, so for near-term devices the oracle is evaluated in advance
-on a \emph{slate} of $N=2^n$ candidates. These are all moves the pieces could make on an empty board, so blocked, pinned and
-otherwise illegal moves are included. With score $s_m$ let $p_m=e^{s_m-s_{\max}}$ for legal $m$ and $p_m=0$ otherwise. The loader prepares
+A 555-qubit circuit does not fit the 155 qubits available to us, so for near-term devices the oracle is evaluated in advance on a \emph{slate} of $N=2^n$ candidates. The candidates are all moves the pieces could make on an empty
+board, so blocked, pinned and otherwise illegal moves are included. With score $s_m$ let $p_m=e^{s_m-s_{\max}}$ for legal $m$ and $p_m=0$ otherwise. The loader prepares
 \begin{equation}
 A\ket0=\frac1{\sqrt N}\sum_m\ket m\left(\sqrt{1-p_m}\ket0+\sqrt{p_m}\ket1\right)
 \end{equation}
-with $N$ rotations and $N$ CNOTs and no ancilla (Fig.~\ref{fig:circ}). One amplification round is $Q=A(2\ket0\bra0-1)A^\dagger Z_{\rm flag}$ up to sign.
+with $N$ rotations, $N$ CNOTs and no ancilla (Fig.~\ref{fig:circ}), using the multiplexed rotation of M\"ott\"onen et al.~\cite{mottonen}. One amplification round~\cite{brassard} is $Q=A(2\ket0\bra0-1)A^\dagger Z_{\rm flag}$ up to sign.
+Winners of the slates meet again in new slates until one is left.
 
 \begin{theorem}[Exact policy, no illegal moves]\label{thm:policy}
-Let $a=\frac1N\sum_m p_m=\sin^2\theta>0$. After $k$ rounds the flag reads 1 with probability $\sin^2((2k+1)\theta)$ and, given that,
-move $m$ is measured with probability $p_m/\sum_j p_j$ for every $k$. In particular illegal moves have probability exactly 0.
+Let $a=\frac1N\sum_m p_m=\sin^2\theta>0$. After $k$ rounds the flag reads 1 with probability $\sin^2((2k+1)\theta)$ and, given that, move $m$ is measured with probability $p_m/\sum_j p_j$ for every $k$. In particular illegal
+moves have probability exactly 0.
 \end{theorem}
 \begin{proof}
-Write $A\ket0=\cos\theta\ket{g_0}+\sin\theta\ket{g_1}$ with $\ket{g_1}=(Na)^{-1/2}\sum_m\sqrt{p_m}\ket m\ket1$. $Q$ is a product of two
-reflections that preserve $\mathrm{span}\{\ket{g_0},\ket{g_1}\}$ and rotates it by $2\theta$, so the state stays
-$\cos((2k+1)\theta)\ket{g_0}+\sin((2k+1)\theta)\ket{g_1}$. Its flag-1 part is always proportional to $\ket{g_1}$.
+Write $A\ket0=\cos\theta\ket{g_0}+\sin\theta\ket{g_1}$ with $\ket{g_1}=(Na)^{-1/2}\sum_m\sqrt{p_m}\ket m\ket1$. $Q$ is a product of two reflections that preserve $\mathrm{span}\{\ket{g_0},\ket{g_1}\}$ and rotates it by $2\theta$, so
+the state stays $\cos((2k+1)\theta)\ket{g_0}+\sin((2k+1)\theta)\ket{g_1}$. Its flag-1 part is always proportional to $\ket{g_1}$.
 \end{proof}
-The last sentence of the theorem holds by construction: the loader stores weight zero for moves the oracle rejects. Its use is diagnostic, since any illegal answer must then come from a fault.
+The zero for illegal moves is there because we loaded a zero. It is still useful: if an illegal move does come out, something broke, and we can count breakages without knowing the best move.
 
 \begin{proposition}[No coherence, no amplification]\label{prop:deph}
-Let $p_m\in\{0,1\}$ with $M$ good moves. If the state is dephased in the computational basis after each oracle call, then
-P(good) $=M/N$ after any number of rounds.
+Let $p_m\in\{0,1\}$ with $M$ good moves. If the state is dephased in the computational basis after each oracle call, then P(good) $=M/N$ after any number of rounds.
 \end{proposition}
 \begin{proof}
-On a diagonal state the oracle's signs have no effect. The reflection $R=2\ket\psi\bra\psi-1$ then acts on the probability vector by $r\mapsto Tr$,
-$T_{ij}=R_{ij}^2$. $R$ is real, symmetric and orthogonal, so $T$ is doubly stochastic. $\psi$ has equal weight $1/N$ on $N$ basis
-states and vanishes elsewhere, so $R$ is block-diagonal and $T$ is doubly stochastic on that support. The uniform distribution on
-it, which is the initial one, is therefore a fixed point, and it gives good moves weight $M/N$.
+On a diagonal state the oracle's signs have no effect. The reflection $R=2\ket\psi\bra\psi-1$ then acts on the probability vector by $r\mapsto Tr$, $T_{ij}=R_{ij}^2$. $R$ is real, symmetric and orthogonal, so $T$ is doubly
+stochastic. $\psi$ has equal weight $1/N$ on $N$ basis states and vanishes elsewhere, so $R$ is block-diagonal and $T$ is doubly stochastic on that support. The uniform distribution on it, which is the initial one, is therefore a
+fixed point, and it gives good moves weight $M/N$.
 \end{proof}
-This is the control that separates interference from a disguised classical lottery: same gates, same data, no phases, no effect. It is stated for weights 0 and 1. With graded
-weights the dephased circuit can accept more or fewer shots, but it no longer returns the stored policy (mean error \dephPolicy{} after two rounds over 200 random slates), so graded slates need Theorem~\ref{thm:policy}, not this proposition.
+So $M/N$ is the number to beat. It is the limit for \emph{this circuit}, not for classical computers, which can of course look the answer up. The proposition needs weights 0 and 1. With graded weights the dephased circuit can accept more or fewer
+shots, but it no longer returns the stored policy (mean error \dephPolicy{} after two rounds over 200 random slates).
 
-\paragraph{Two players, and where each one interferes.} The \emph{amplitude} player uses the loader above and picks $k$ to maximise the share of accepted samples
-that carry signal. With $k=0$ it samples the loaded distribution, which a classical sampler could do as well; interference enters only for $k\ge1$. At Heron
-noise that is \usageOne{} of its circuits on our test positions; on an ideal device (where amplification only saves shots) and at $\times10$ (where it costs too
-much) it is none. The \emph{duel} player settles every choice by one Grover iteration over four candidates, whose oracle marks the best legal one. It succeeds with
-certainty without noise (a property special to one marked item in four), and by Proposition~\ref{prop:deph} with probability exactly $1/4$, a uniformly random answer, without coherence. Each of its decisions therefore needs
-interference, and feeding it coin flips, the control used below, is the same as removing its coherence.
+\paragraph{Two players.} The \emph{amplitude} player uses the loader above and picks $k$ by a rule that weighs signal against gate errors. With $k=0$ it just samples the loaded distribution, which a classical program does equally well; interference enters
+only for $k\ge1$. At Heron noise that is \usageOne{} of its circuits on our test positions. On an ideal device, where amplification only saves shots, and at $\times10$ noise, where it costs too much, it is none. The \emph{duel} player settles every
+choice by one Grover iteration over four candidates, whose oracle marks the best legal one. Four candidates with one marked is the special case in which a single iteration succeeds with certainty. Without
+coherence it returns each candidate with probability $1/4$ (Proposition~\ref{prop:deph}), so for this player the coin-flip control and the decohered device are the same thing.
 
 \begin{figure}[t]\centering
 \includegraphics[width=.97\linewidth]{circuit_amplitude}\\[-2pt]
 \includegraphics[width=.97\linewidth]{circuit_code}
-\caption{Top: the loader for eight candidates; three qubits hold the move, the fourth the flag. The angles are those of 7\ldots Bb6 in
-Fig.~\ref{fig:evo}. Bottom: a four-candidate Grover search on two logical qubits of the [[4,2,2]] code, marking candidate 2.
-After the three encoding CNOTs only single-qubit gates remain.}\label{fig:circ}\end{figure}
+\caption{Top: the loader for eight candidates; three qubits hold the move, the fourth the flag. The angles are those of 7\ldots Bb6 in Fig.~\ref{fig:evo}. Bottom: a four-candidate Grover search on two logical qubits of the
+[[4,2,2]] code, marking candidate 2. After the three encoding CNOTs only single-qubit gates remain.}\label{fig:circ}\end{figure}
 
-\subsection{How the circuit changes over four moves}\label{sec:evo}
+\subsection{Four moves, four circuits}\label{sec:evo}
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{evolution}
-\caption{Four consecutive moves chosen by two noisy (Heron r3 level) quantum players from an Italian Game middlegame. Middle: the slate that produced the
-move, with stored weights; red candidates break the rules. Bottom: the eight rotation angles of the circuit.}\label{fig:evo}\end{figure}
-Figure~\ref{fig:evo} follows an actual exchange between two amplitude players. The wiring in Fig.~\ref{fig:circ} is the same every time, and is
-transpiled once: only eight angles (and the number of rounds $k$) change. What the angles say is precise.
+\caption{Four consecutive moves by two noisy (Heron r3 level) amplitude players from an Italian Game. Middle: the slate that produced the move, with stored weights; red candidates break the rules. Bottom: the eight
+rotation angles of the circuit.}\label{fig:evo}\end{figure}
+Figure~\ref{fig:evo} follows a short exchange. The wiring in Fig.~\ref{fig:circ} is the same every time and is transpiled once. Only eight angles, and the number of rounds $k$, change.
 
 \begin{lemma}[Delocalised storage]\label{lem:deloc}
-Let $\vartheta_m=2\arcsin\sqrt{p_m}$ and let $\alpha_1,\dots,\alpha_N$ be the circuit angles. Changing one stored move by $\delta$ changes
-\emph{every} angle by exactly $|\delta|/N$, and $\sum_i\alpha_i^2=\frac1N\sum_m\vartheta_m^2$. If exactly one move has $p_m=1$ and the
-rest $0$, then $|\alpha_i|=\pi/N$ for all $i$ and the move is encoded in the signs alone.
+Let $\vartheta_m=2\arcsin\sqrt{p_m}$ and let $\alpha_1,\dots,\alpha_N$ be the circuit angles. Changing one stored move by $\delta$ changes \emph{every} angle by exactly $|\delta|/N$, and
+$\sum_i\alpha_i^2=\frac1N\sum_m\vartheta_m^2$. If exactly one move has $p_m=1$ and the rest $0$, then $|\alpha_i|=\pi/N$ for all $i$ and the move is encoded in the signs alone.
 \end{lemma}
 \begin{proof}
-The multiplexed rotation has $\alpha_i=\frac1N\sum_m(-1)^{m\cdot g_i}\vartheta_m$ with $g_i$ the $i$-th Gray code~\cite{mottonen}: a permuted
-Walsh--Hadamard transform. All entries have modulus $1/N$, which gives the first claim, and its rows are orthogonal with squared norm $1/N$, which gives
-the second. The third is the case $\vartheta=\pi e_m$.
+The multiplexed rotation has $\alpha_i=\frac1N\sum_m(-1)^{m\cdot g_i}\vartheta_m$ with $g_i$ the $i$-th Gray code~\cite{mottonen}: a permuted Walsh--Hadamard transform. All entries have modulus $1/N$, which gives the first claim, and
+its rows are orthogonal with squared norm $1/N$, which gives the second. The third is the case $\vartheta=\pi e_m$.
 \end{proof}
-The figure shows this. For 7.\,Bb5 and 7\ldots Bb6 several moves share the weight and the angles are uneven. For 8.\,Bxf6 and
-8\ldots gxf6 one move carries all the weight in its slate: all eight angles have modulus $\pi/8\approx0.39$, and the two circuits differ only in signs. So a
-position is not stored gate by gate as in a lookup table; each gate holds a share of every candidate. With one dominant move the acceptance is only
-$1/8$, which is why the player then turns amplification on ($k=1$).
+For 7.\,Bb5 and 7\ldots Bb6 several moves share the weight and the angles are uneven. For 8.\,Bxf6 and 8\ldots gxf6 one move carries all the weight in its slate: all eight angles have modulus $\pi/8\approx0.39$, and the two circuits
+differ only in signs. No gate holds a particular move; every gate holds a share of every move. With one dominant move only $1/8$ of shots are accepted, which is why the player then turns amplification on ($k=1$).
 
-\paragraph{What the example does not show.} It is tempting to read even angles as ``a forced move''. We tested this and it is wrong. Slates are filled at random, and for 8.\,Bxf6 the
-pattern arose because seven of the eight candidates happened to be illegal: over 200 other shuffles it appears in only \shuffleThree{} of cases, against \shuffleFour{} for the recapture
-8\ldots gxf6. Over \angleSlates{} slates from 48 positions, the spread of the angles tracks how one-sided the \emph{slate} is (rank correlation \angleSlate) and is unrelated to how
-one-sided the \emph{position} is (\anglePosition). The angles describe the question put to the circuit, not the chess.
+It is tempting to read even angles as ``a forced move''. We tried, and it is wrong. Slates are filled at random, and 8.\,Bxf6 shows the pattern because its seven rivals happened to be illegal. Over 200 other shuffles
+the pattern appears in \shuffleThree{} of cases, against \shuffleFour{} for the recapture 8\ldots gxf6. Over \angleSlates{} slates from 48 positions, the spread of the angles follows how one-sided the \emph{slate} is (rank correlation \angleSlate) and has
+nothing to do with how one-sided the \emph{position} is (\anglePosition). The angles describe the question put to the circuit, not the chess.
 
-\subsection{Does a bigger circuit store more?}\label{sec:size}
+\subsection{Should the circuits be bigger?}\label{sec:size}
 \begin{table}[h]\centering\small\begin{tabular}{ccccccc}\toprule
 Moves stored & Qubits & CZ, $k=0$ & Policy error & CZ, $k=1$ & Policy error & Fidelity, $k=1$\\\midrule\rows{table_size.tex}\bottomrule\end{tabular}
 \caption{Loader size at Heron r3 noise. Policy error is the total variation distance between accepted samples and the stored policy.}\label{tab:size}\end{table}
-Yes in principle, and at a price. Each extra qubit doubles the number of stored weights, but $N$ independent weights are $N$ parameters and need of the order of $N$ two-qubit gates, so the
-fidelity falls as $e^{-cN\varepsilon}$ and the largest useful slate is of the order of $1/\varepsilon$, whatever the qubit count. Table~\ref{tab:size} shows the turn: beyond 16 moves noise costs more than the
-extra storage brings. A measurement also returns at most one bit per qubit, so a large register is useful only when interference concentrates it on the answer. On present
-hardware the better use of 155 qubits is therefore \emph{width}: 31 five-qubit circuits side by side hold 496 candidates at the depth of one. Larger single registers become attractive when $\varepsilon$ falls,
-or for structured data with cheaper loaders. Nor is a larger evaluator the first need: with the same six inputs it already matches the classical models.
+Each extra qubit doubles the number of stored weights. It also doubles the gates, because $N$ unrelated weights are $N$ parameters and somebody has to load them. So the fidelity falls like $e^{-cN\varepsilon}$, and the largest useful slate is of order
+$1/\varepsilon$ no matter how many qubits the chip has. Table~\ref{tab:size} shows this: the stored policy comes back with an error of a few percent for 8 moves and a quarter to a third for 64. This is the small end of a general obstacle: with constant noise per
+query, search has no asymptotic speed-up at all~\cite{regev}. Reading out does not help either, since $n$ measured qubits give at most $n$ bits.
 
-\section{The quantum evaluator}
-Scores come from a six-qubit data re-uploading circuit (three layers, 75 parameters, 30 CZ, no SWAPs on heavy-hex) fed with six features per
-move: material, safety, threats, placement, mobility and king pressure. It was trained on 4250 positions with all legal moves labelled by
-Stockfish 16 (depth 8) and tested on 750 others.
+What a 155-qubit chip offers today is width. Thirty-one five-qubit circuits side by side hold 496 candidates at the depth of one. Bigger single registers become worthwhile when $\varepsilon$ drops, or when the data has structure
+that a shorter loader can exploit~\cite{xu}.
+
+\section{The evaluator}
+Scores come from a six-qubit data re-uploading circuit~\cite{perez} (three layers, 75 parameters, 30 CZ, no SWAPs on heavy-hex) fed with six features per move: material, safety, threats, placement, mobility and king pressure. ``Safety'' already looks one
+reply ahead, at the opponent's best capture and at mating replies. The circuit was trained on 4250 positions with all legal moves labelled by Stockfish 16 (depth 8) and tested on 750 others.
 \begin{table}[h]\centering\small\begin{tabular}{lcccc}\toprule
 Model & Parameters & Win prob.\ lost & Centipawns lost & Finds best move\\\midrule\rows{table_training.tex}\bottomrule\end{tabular}
-\caption{Held-out quality of each model's top move. All trained models are equivalent, with or without entanglement: the features, which are
-classical, carry the skill.}\label{tab:train}\end{table}
+\caption{Held-out quality of each model's top move. ``Win prob.\ lost'' is the drop in expected score caused by a move, averaged over positions.}\label{tab:train}\end{table}
+All trained models in Table~\ref{tab:train} do equally well, with or without entangling gates. Bowles et al.~\cite{bowles} found the same for most quantum models on small data sets: simple classical models are hard to beat, and removing the entanglement changes little. (Re-uploading
+classifiers were one of their two exceptions; ours is not.) The features do the work.
 
 \section{What noise does}
 \subsection{Bounds}
-Let every operation $j$ fail independently: with probability $1-\varepsilon_j$ it acts ideally, otherwise it is followed by an arbitrary channel. Depolarising and Pauli noise and
-readout flips have this form. Let $F=\prod_j(1-\varepsilon_j)$.
+Let every operation $j$ fail independently: with probability $1-\varepsilon_j$ it acts ideally, otherwise it is followed by an arbitrary channel. Depolarising and Pauli noise and readout flips have this form. Let $F=\prod_j(1-\varepsilon_j)$.
 \begin{theorem}[Illegal moves come only from faults]\label{thm:bound}
 If the ideal circuit accepts with probability $S$, then $P(\text{illegal}\mid\text{accepted})\le\dfrac{1-F}{FS+1-F}$.
 \end{theorem}
 \begin{proof}
-The output distribution is $F\mu_0+(1-F)\mu_1$, with $\mu_0$ ideal and $\mu_1$ some distribution. By Theorem~\ref{thm:policy} illegal outcomes have weight
-0 in $\mu_0$. Let $x\le y\le1$ be the weights $\mu_1$ gives to ``illegal and accepted'' and ``accepted''. Then the ratio is
-$(1-F)x/(FS+(1-F)y)\le(1-F)y/(FS+(1-F)y)$, which increases in $y$ and is largest at $y=1$.
+The output distribution is $F\mu_0+(1-F)\mu_1$, with $\mu_0$ ideal and $\mu_1$ some distribution. By Theorem~\ref{thm:policy} illegal outcomes have weight 0 in $\mu_0$. Let $x\le y\le1$ be the weights $\mu_1$ gives to ``illegal and
+accepted'' and ``accepted''. Then the ratio is $(1-F)x/(FS+(1-F)y)\le(1-F)y/(FS+(1-F)y)$, which increases in $y$ and is largest at $y=1$.
 \end{proof}
-The bound held in all \boundCases{} tested combinations of noise and circuit, each time with at least a factor two to spare; it is a guarantee, not an estimate, and for sixteen candidates at $\times10$ it says little (0.92). (Our simulated idling noise has
-$T_2>T_1$ and is not strictly of this form, so for it the check is empirical.) An illegal attempt is thus a \emph{symptom of faults},
-visible without knowing the right move.
+The bound held in all \boundCases{} combinations of noise and circuit that we tried, with at least a factor two to spare. It is a loose guarantee, and for sixteen candidates at $\times10$ it says almost nothing (0.92). Our simulated idling noise has $T_2>T_1$
+and is not strictly of the assumed form, so for that part the check is empirical.
 
 \begin{proposition}[Votes]\label{prop:vote}
-If the best of $K$ candidates is accepted with probability at least $\Delta$ above any other, the most frequent of $v$ accepted samples is
-wrong with probability at most $(K-1)e^{-v\Delta^2/2}$.
+If the best of $K$ candidates is accepted with probability at least $\Delta$ above any other, the most frequent of $v$ accepted samples is wrong with probability at most $(K-1)e^{-v\Delta^2/2}$.
 \end{proposition}
 \begin{proof}
 For each rival, the difference of indicator variables per sample lies in $[-1,1]$ with mean $\ge\Delta$; apply Hoeffding's inequality and the union bound.
 \end{proof}
-Repetition thus beats noise as long as the best move stays the most likely one; noise reduces $\Delta$ and raises the cost as $1/\Delta^2$.
 
 \subsection{Interference survives Heron noise}
 \begin{figure}[t]\centering\includegraphics[width=.92\linewidth]{amplification}
-\caption{Probability of measuring the single good move, 32{,}000 shots per point. Points above the dashed line require
-interference (Prop.~\ref{prop:deph}).}\label{fig:amp}\end{figure}
-Figure~\ref{fig:amp} is the main evidence that the quantum part does the work. At Heron r3 noise two rounds (\ampCZ{} CZ) reach \ampHeronThree{} against an
-incoherent ceiling of 12.5\%, a factor \ampFactor; ideal is \ampIdealThree. For sixteen candidates the noisy optimum is two rounds
-(\ampHeronFour), not the ideal three (\ampHeronFourThree), the same shift seen on real Heron processors~\cite{tenev}. At ten times the noise the
-effect is nearly gone.
+\caption{Probability of measuring the single good move, 32{,}000 shots per point. Points above the dashed line require interference (Prop.~\ref{prop:deph}).}\label{fig:amp}\end{figure}
+At Heron r3 noise two rounds (\ampCZ{} CZ) find the good move \ampHeronThree{} of the time (Fig.~\ref{fig:amp}). The incoherent limit is 12.5\% and the ideal value \ampIdealThree. For sixteen candidates the best number of rounds is two (\ampHeronFour), not
+the ideal three (\ampHeronFourThree), the same shift that was seen on Heron hardware~\cite{tenev}. At ten times the noise one round is the most that helps, and only a little.
 
-The figure shows the most favourable case, one good move and a well-chosen $k$. Table~\ref{tab:scale} repeats the test for other slate sizes, two good moves, six random choices of
-the good set, and calibration data of three Heron generations. The gain over the incoherent value holds up to 16 candidates everywhere; at 32 it shrinks to a factor \scaleRThree{} on r3 and
-\scaleROne{} on r1. Too many rounds overshoot and fall \emph{below} the incoherent value, as the theory says.
 \begin{table}[t]\centering\small\begin{tabular}{cccccc}\toprule
 Candidates & Good & No coherence & Heron r1 & Heron r2 & Heron r3\\\midrule\rows{table_scale.tex}\bottomrule\end{tabular}
 \caption{P(good) at the best $k\in\{1,2,3\}$ for each device, mean over six random good sets, 12{,}000 shots; the best $k$ is in brackets.}\label{tab:scale}\end{table}
+Figure~\ref{fig:amp} shows the friendliest case. Table~\ref{tab:scale} varies the slate size, the number of good moves, which moves are good, and the generation of the chip. Up to 16 candidates the gain is there everywhere. At 32 it shrinks to a factor
+\scaleRThree{} on r3 and \scaleROne{} on r1. Too many rounds overshoot and end up \emph{below} the incoherent value, as they should.
 
-On slates from real positions one round of amplification raises the accepted share from \realAccZero{} to \realAccOne{} at Heron noise and lowers the policy error from \realErrZero{} to \realErrOne.
-In play the benefit is small: against the same player with amplification switched off, the win probability lost changes by \ablOne{} (95\% interval \ablOneCI) at Heron noise and \ablThree{}
-(\ablThreeCI) at $\times3$. One round on every slate would have been better than our player's rule for choosing $k$, which overestimates the cost.
+Does amplification help the chess? A little. On slates from real positions one round raises the accepted share from \realAccZero{} to \realAccOne{} at Heron noise and lowers the policy error from \realErrZero{} to \realErrOne. Compared with the same player with
+amplification switched off, the win probability lost per move changes by \ablOne{} (95\% interval \ablOneCI) at Heron noise and by \ablThree{} (\ablThreeCI) at $\times3$. In hindsight one round on every slate would have been better than our rule for choosing
+$k$, which overestimates the cost of a round.
 
 \subsection{Error detection protects the decision}
 \begin{theorem}[Single faults are caught]\label{thm:code}
-In the encoded duel (Fig.~\ref{fig:circ}, bottom), a Pauli fault on one qubit after any single-qubit gate, or one flipped readout, never leads to
-an accepted wrong answer.
+In the encoded duel (Fig.~\ref{fig:circ}, bottom), a Pauli fault on one qubit after any single-qubit gate, or one flipped readout, never leads to an accepted wrong answer.
 \end{theorem}
 \begin{proof}
-After the encoding all gates are single-qubit Cliffords, so a one-qubit Pauli stays a Pauli on the same qubit. At measurement a $Z$ has no effect; an $X$ or $Y$ flips one
-bit, as does a readout error. Without faults all outcomes have even parity (stabiliser $ZZZZ$), so one flip gives odd parity and the shot is
-discarded. The one single-qubit gate before the encoding is the $H$ on qubit 1 acting on $\ket0$: $X$ afterwards leaves $\ket+$ unchanged, and $Y,Z$ turn the
+After the encoding all gates are single-qubit Cliffords, so a one-qubit Pauli stays a Pauli on the same qubit. At measurement a $Z$ has no effect; an $X$ or $Y$ flips one bit, as does a readout error. Without faults all outcomes have
+even parity (stabiliser $ZZZZ$), so one flip gives odd parity and the shot is discarded. The one single-qubit gate before the encoding is the $H$ on qubit 1 acting on $\ket0$: $X$ afterwards leaves $\ket+$ unchanged, and $Y,Z$ turn the
 encoded state into $\ket{0000}-\ket{1111}$, equal to the original up to a one-qubit $Z$, which is the previous case.
 \end{proof}
 \begin{figure}[t]\centering\includegraphics[width=.5\linewidth]{code}
 \caption{Wrong answers per accepted sample, bare and encoded. Crosses: first-order prediction from calibration data.}\label{fig:code}\end{figure}
-Enumeration of all \singleFaults{} single faults (four targets) confirms the theorem and shows that 8 of the 45 two-qubit Pauli faults of the encoding CNOTs escape. Errors of the
-encoded duel are therefore $c\,\varepsilon_{\rm CZ}+O(\varepsilon^2)$ with small $c$, not purely quadratic. Summing over every single fault $j$ of the
-\emph{compiled} circuits, with rates $r_j$ from calibration data,
+This is what a distance-2 code~\cite{grassl} is for. It does not make the circuit fault tolerant in the sense of Gottesman~\cite{gottesman}, because the encoder is not: of the 45 two-qubit Pauli faults of the three encoding CNOTs, 8 slip through
+(we enumerated these and \singleFaults{} single faults). The remaining error is therefore $c\,\varepsilon_{\rm CZ}+O(\varepsilon^2)$ with a small $c$. Summing the rates $r_j$ of every single fault $j$ of the \emph{compiled} circuits,
 \begin{equation}P_{\rm wrong}\approx\sum_j r_j\,[\,\text{fault } j \text{ is accepted and wrong}\,],\end{equation}
-gives a prediction without fitted parameters. The simulation uses the same calibration data, so agreement shows that the error budget is understood, not that a real chip behaves this way. At 0.3 times Heron noise it says \predDuelLow{} (bare) and \predCodeLow{} (encoded); simulation gives \simDuelLow{} and
-\simCodeLow. At Heron noise it is \predDuelOne{} and \predCodeOne{} against \simDuelOne{} and \simCodeOne; the encoded excess is the neglected second order. Error detection
-still accepts \codeAccept{} of shots at Heron noise; its gain falls from \codeGain$\times$ to \codeGainThirty$\times$ at thirty times the noise. The gain
-is much the same with calibration data of Heron r1, r2 and r3 (\codeGainROne$\times$, \codeGainRTwo$\times$, \codeGainRThree$\times$). It does rely on this circuit: a two-qubit logical Grover step needs
-no two-qubit gate after encoding, which larger searches would.
+gives a prediction with nothing to fit. At 0.3 times Heron noise it says \predDuelLow{} (bare) and \predCodeLow{} (encoded); simulation gives \simDuelLow{} and \simCodeLow. At Heron noise it is \predDuelOne{} and \predCodeOne{} against \simDuelOne{} and
+\simCodeOne; the excess is the neglected second order. Prediction and simulation use the same calibration data, so the agreement tells us that we understand the error budget. It does not tell us that a real chip obeys it.
+
+The gain is \codeGainROne$\times$, \codeGainRTwo$\times$ and \codeGainRThree$\times$ with the calibration data of Heron r1, r2 and r3, and falls to \codeGainThirty$\times$ at thirty times the noise. It depends on the problem being tiny: two logical qubits need no two-qubit gate after encoding, and a bigger search would.
 
 \subsection{From gates to games}
 \begin{figure}[t]\centering\includegraphics[width=.95\linewidth]{play}
-\caption{Move quality and legality on 48 held-out positions (four seeds each; bars are standard errors over answers, ignoring that seeds share positions). ``Coin flips'' feeds random bits
-through the identical pipeline.}\label{fig:play}\end{figure}
+\caption{Move quality and legality on 48 held-out positions, four seeds each. Bars are standard errors over answers, ignoring that seeds share positions. ``Coin flips'' feeds random bits through the identical pipeline.}\label{fig:play}\end{figure}
 \begin{table}[t]\centering\footnotesize\begin{tabular}{lccccc}\toprule
 Player & Noise & First answer illegal & Centipawns lost & Win prob.\ lost & Blunders\\\midrule\rows{table_play.tex}\bottomrule\end{tabular}
 \caption{Quality by player and noise scale (1 = Heron r3). Quality columns count legal answers only.}\label{tab:play}\end{table}
-The null hypothesis is not a noisy player but no quantum device at all: the same program fed with fair coin flips, which for the duels is also the fully decohered player.
-It attempts an illegal move \coinIllegal{} (amplitude) and \coinIllegalDuel{} (duels) of the time.
-Figure~\ref{fig:play} and Table~\ref{tab:play} show three regimes.
+The baseline is not a noisy player but no quantum device at all. Fed with coin flips, the program proposes an illegal move \coinIllegal{} (amplitude) and \coinIllegalDuel{} (duels) of the time. Figure~\ref{fig:play} and Table~\ref{tab:play} show three regimes.
 
-\emph{At Heron noise} ($\times1$) no illegal answer occurred for any player. To compare quality we paired ideal and noisy players on the same 48 positions with eight fresh seeds and
-bootstrapped over positions. The error-detected player gives away \codePairOne{} against \codePairZero{} in win probability per move, a difference of \codeHeronDiff{} (95\% interval
-\codeHeronCI); the deeper amplitude player differs by \ampHeronDiff{} (\ampHeronCI). Coin flips give away \coinWin.
+\emph{Heron noise} ($\times1$). No player gave an illegal answer. To compare quality we paired ideal and noisy players on the same 48 positions with eight fresh seeds and bootstrapped over positions. The error-detected player gives away \codePairOne{} against
+\codePairZero{} without noise, a difference of \codeHeronDiff{} (95\% interval \codeHeronCI); for the amplitude player it is \ampHeronDiff{} (\ampHeronCI). Coin flips give away \coinWin. At this noise level the chess does not notice.
 
-\emph{At $\times10$} the amplitude player opens with an illegal move in \ampIllegalTen{} of positions; letting 15 samples vote brings this to \voteIllegalTen, as
-Proposition~\ref{prop:vote} suggests, and both kinds of duel stay at \codeIllegalTen.
+\emph{Ten times that.} The amplitude player opens with an illegal move in \ampIllegalTen{} of positions. Letting 15 samples vote brings this down to \voteIllegalTen{} (Proposition~\ref{prop:vote}), and both kinds of duel stay at \codeIllegalTen.
 
-\emph{At $\times30$} the figures are \ampIllegalThirty{} (one sample), \voteIllegalThirty{} (15 votes), \bareIllegalThirty{} (bare duels) and \codeIllegalThirty{} (encoded). Here votes no longer
-rescue the amplitude player.
+\emph{Thirty times.} The figures are \ampIllegalThirty{} (one sample), \voteIllegalThirty{} (15 votes), \bareIllegalThirty{} (bare duels) and \codeIllegalThirty{} (encoded). Votes no longer save the amplitude player.
 
-Two readings need care. First, most of the duels' robustness comes from being \emph{shallow}, two or three CZ against 8 to 41, not from the code: at Heron noise a bare duel already errs only
-\duelErr{} of the time, so the code's \codeGain$\times$ gain per decision does not show up in move quality on this sample, and at $\times30$ the difference (\codeWinThirty{} against \bareWinThirty) is within errors; at $\times100$ the code no longer helps at all.
-Second, the duel's oracle marks the best of four, a stronger classical hint than the amplitude player's loaded weights; the latter is the more quantum and the more fragile design.
+Most of the duels' robustness comes from being shallow, two or three CZ against 8 to 41. The code helps each decision, but a bare duel at Heron noise is wrong only \duelErr{} of the time to begin with, so the gain does not show up in move quality here. At $\times30$ the
+difference (\codeWinThirty{} against \bareWinThirty) is within errors, and at $\times100$ the code no longer helps. The duel also gets a stronger classical hint, since its oracle marks the best of four, where the amplitude player gets weights.
 \begin{table}[t]\centering\small
 \begin{tabular}{lccccc}\toprule Player & Noise & Games & Score & 95\% interval & Illegal attempts per move\\\midrule\rows{table_games.tex}\bottomrule\end{tabular}
-\caption{Games against an ideal copy of the same player; 50\% means noise costs nothing. After three different rejected moves the arbiter plays a random legal move.}\label{tab:games}
+\caption{Games against an ideal copy of the same player; 50\% means noise costs nothing. After three different rejected moves the arbiter plays a random legal move. Games undecided at the move limit are adjudicated on material.}\label{tab:games}
 \vspace{8pt}
 \begin{tabular}{lccccc}\toprule Player & Opponent & Games & W/D/L & Score & 95\% interval\\\midrule\rows{table_opponents.tex}\bottomrule\end{tabular}
-\caption{Three players with the same opponents, openings and seeds: the error-detected player at Heron noise, a classical player taking the highest of the same scores, and
-the duel player fed with coin flips.}\label{tab:opp}\end{table}
-Whole games agree (Tables~\ref{tab:games} and~\ref{tab:opp}). Sixteen games per level resolve only large differences, so the position study is the
-sharper test. Table~\ref{tab:opp} also settles who earns the wins. The classical argmax player does as well or better, so the strength lies in the scores, whose safety feature already looks at the opponent's
-best capture and mating replies; this is also why beating a two-ply material search is no surprise. The coin-flip player loses even to random legal play. The quantum decision step thus \emph{preserves} the
-knowledge in the scores under noise; it does not add to it. Games still undecided at the move limit were adjudicated on material.
+\caption{Three players with the same opponents, openings and seeds: the error-detected player at Heron noise, a classical player taking the highest of the same scores, and the duel player fed with coin flips.}\label{tab:opp}\end{table}
+
+Whole games say the same (Table~\ref{tab:games}), with one lesson about sample size. Our first batch had 16 games per level, and the encoded player scored \gFirstZero, \gFirstOne{} and \gFirstTen{} against its ideal copy at $\times0$, $\times1$ and $\times10$.
+The first of these is an ideal player against itself, where 50\% is the only sensible answer. So we played 80 fresh games per level and dropped the first batch: \gCodeZero, \gCodeOne{} and \gCodeTen. At $\times30$ neither player won a game.
+
+Table~\ref{tab:opp} settles who earns the wins. The classical player that takes the highest score does as well or better, so the strength is in the scores. Beating a two-ply material search is no surprise either, given that the safety feature sees the reply. The coin-flip player
+loses even to random legal play. The quantum step \emph{keeps} the knowledge in the scores under noise. It does not add any.
+
+\section{Looking ahead and learning}\label{sec:learn}
+A random mover never gets better, and neither does a sampler of a fixed policy. A player should anticipate and improve. Both fit in the same circuit. Give each slot of the register a \emph{pair}, own move $m$ and reply $r$, and load
+\begin{equation}p_{mr}\ \propto\ \pi(m)\,q(r\mid m)\,v(m,r),\end{equation}
+where $\pi$ is the current policy, $q$ the player's model of its opponent (its own policy seen from the other side), and $v\in[0,1]$ the value of the position after both moves. Write
+$W(m)=\sum_r q(r\mid m)\,v(m,r)$ for the expected outcome, with $W=0$ for illegal moves, and $\mathrm E_\pi,\mathrm{Var}_\pi$ for mean and variance over $m\sim\pi$. Assume $\mathrm E_\pi W>0$.
+
+\begin{theorem}[Looking ahead improves the policy]\label{thm:ahead}
+(a) For every number of rounds $k$ with non-zero acceptance, the move read from accepted shots follows $\pi'(m)=\pi(m)W(m)/\mathrm E_\pi W$, and
+\begin{equation}\mathrm E_{\pi'}W=\mathrm E_\pi W+\frac{\mathrm{Var}_\pi W}{\mathrm E_\pi W}\ \ge\ \mathrm E_\pi W ,\end{equation}
+with equality only if all moves in the support of $\pi$ have the same expected outcome.\\
+(b) Repeating this $t$ times gives $\pi_t\propto\pi W^t$. If $m^*$ is the only best move and $\rho=\max_{m\ne m^*}W(m)/W(m^*)$, then
+\begin{equation}\pi_t(m^*)\ge1-\left(\frac1{\pi(m^*)}-1\right)\rho^{\,t}.\end{equation}
+(c) With the independent faults of Theorem~\ref{thm:bound}, circuit fidelity $F$ and ideal acceptance $S$, the noisy policy still improves on $\pi$ whenever
+\begin{equation}\frac{\mathrm{Var}_\pi W}{(\mathrm E_\pi W)^2}>\frac{1-F}{F S}.\end{equation}
+(d) If the policy is stored in a model that reproduces $\pi'$ up to total variation distance $\delta$, the expected outcome changes by at most $\delta$.
+\end{theorem}
+\begin{proof}
+(a) By Theorem~\ref{thm:policy} accepted shots give $(m,r)$ with probability $p_{mr}/\sum p$; summing over $r$ gives $\pi'$. Then $\mathrm E_{\pi'}W=\mathrm E_\pi[W^2]/\mathrm E_\pi W$ and
+$\mathrm E_\pi[W^2]=(\mathrm E_\pi W)^2+\mathrm{Var}_\pi W$.
+(b) $1/\pi_t(m^*)=1+\sum_{m\ne m^*}\frac{\pi(m)}{\pi(m^*)}\bigl(\frac{W(m)}{W(m^*)}\bigr)^t\le1+\left(\frac1{\pi(m^*)}-1\right)\rho^t$, and $1/(1+x)\ge1-x$.
+(c) As in Theorem~\ref{thm:bound}, a share $w\ge FS/(FS+1-F)$ of accepted shots comes from the fault-free branch and follows $\pi'$; the others contribute $W\ge0$. So the noisy mean is at least
+$w\,\mathrm E_{\pi'}W=w\,\mathrm E_\pi W\,(1+\mathrm{Var}_\pi W/(\mathrm E_\pi W)^2)$, which exceeds $\mathrm E_\pi W$ if $\mathrm{Var}_\pi W/(\mathrm E_\pi W)^2>1/w-1$, and $1/w-1\le(1-F)/(FS)$.
+(d) $0\le W\le1$.
+\end{proof}
+In words: keep a shot when its flag says the line turned out well, and the moves you kept are better than the moves you started with. A classical rejection sampler does the same~\cite{dayan}. The circuit does it with $O(1/\sqrt S)$ uses of the loader per kept shot
+instead of $O(1/S)$. ``Better'' is measured by $W$, so the player ends up as wise as its value function and its opponent model, and no wiser. Part (c) is sufficient, not necessary, and quite conservative: with simulated device noise
+\imprOne{} random policies improved at Heron noise, where it promises \imprSureOne. At $\times10$ it was \imprTen, a coin toss.
+
+\paragraph{Learning without a teacher.} The evaluator starts from random weights. In each of 16 rounds we draw 240 positions, each with four random legal moves and the four replies the player itself would expect, run the 16-slot circuit with 256 shots at the
+given noise, and fit the evaluator to the accepted moves. The value $v$ is the material balance after the reply and the player's best capture. Training uses no engine scores and no labels. Stockfish only grades the result, on 750 other positions.
+\begin{figure}[t]\centering\includegraphics[width=.66\linewidth]{learning}
+\caption{Learning through the circuit. Lines are means over \learnSeeds{} random initialisations, bands the full range.}\label{fig:learn}\end{figure}
+
+At Heron noise the loss per move falls from \learnStart{} to \learnHeron{} (range \learnHeronRange), near the \learnTeacher{} of the network trained on Stockfish (Fig.~\ref{fig:learn}). With ten times the noise it still reaches \learnTen{} (\learnTenRange), because
+errors that point nowhere in particular average out over a million shots. Both controls fail. With coin flips instead of a device the weights wander: the result is \learnCoin{} on average, about as bad as random moves (\learnRandom), and depends on where the run happens to stop (\learnCoinRange). With ideal circuits but
+values taken \emph{before} the reply it stalls at \learnGreedy{} (\learnGreedyRange): the player learns to grab material and then loses it. What it learns from is the reply. The networks taught at Heron noise scored (wins/draws/losses) \taughtRandom{} against random play,
+\taughtOne{} against one-ply and \taughtTwo{} against two-ply material search.
+
+\paragraph{Fine print.} We chose the six features, and one of them already contains the opponent's best capture. So the player learns how to \emph{weigh} chess concepts, not how to find them. The fit runs on a classical computer, and a classical sampler of the same
+distribution would teach just as well. Lookahead at \emph{playing} time did little: re-ranking the final four moves with a two-move slate changed the loss of the Stockfish-trained player by \aheadDiff{} (95\% interval \aheadCI, \aheadN{} positions not used for
+tuning), probably because its features see the reply already.
+
+\paragraph{Strategy.} A plan over many moves needs a deeper tree, and each further ply multiplies the slots by four, which Table~\ref{tab:size} rules out for now. One way around this is to let the value carry the depth: replace the material count by the learned evaluator, so that
+each round of training folds in one more reply. We have not tried it. The other way is to generate the tree in superposition with the oracle of Theorem~\ref{thm:oracle} on a fault-tolerant machine. That needs about $\sqrt N$ queries for $N$ leaves~\cite{cleve}. Alpha--beta
+search with good move ordering also looks at about $\sqrt N$ leaves~\cite{knuth}, and does it at classical clock speed. We see no reason to expect a quantum computer to win at chess this way.
+
+\section{Which of these results travel}
+\begin{table}[h]\centering\footnotesize\begin{tabular}{p{4.1cm}p{4.5cm}p{6.2cm}}\toprule
+Result & Known before & Where it holds\\\midrule
+Oracle (Thm.~\ref{thm:oracle}) & any computable rule has a reversible circuit & all legal chess positions; explicit circuit and cost\\\addlinespace
+Cor.~\ref{cor:grover}, Thm.~\ref{thm:policy} & textbook amplitude amplification~\cite{brassard} & any weights; the zero for illegal moves is by construction\\\addlinespace
+Prop.~\ref{prop:deph} & Grover consumes coherence~\cite{shi} & weights 0 and 1 only\\\addlinespace
+Interference at Heron noise & Grover on Heron~\cite{tenev} & up to 16 candidates on r1--r3; weak at 32\\\addlinespace
+Lemma~\ref{lem:deloc} & Walsh--Hadamard transform & describes a slate, not a position\\\addlinespace
+Thm.~\ref{thm:code}, \codeGain$\times$ gain & same circuit on hardware~\cite{pokharel} & r1--r3; four candidates, one iteration\\\addlinespace
+Thm.~\ref{thm:ahead}(a,b,d) & EM view of learning~\cite{dayan} & any policy and value\\\addlinespace
+Thm.~\ref{thm:ahead}(c) & -- & independent faults; sufficient only\\\addlinespace
+Self-teaching & expert iteration~\cite{anthony} & \learnSeeds{} of \learnSeeds{} seeds; one feature set, one network\\\addlinespace
+Playing strength & -- & due to the classical scores\\\bottomrule\end{tabular}
+\caption{Scope of each result.}\label{tab:scope}\end{table}
+All positions come from one generator that mixes engine moves with random ones, so they are messier than master games. Our noise model is the same for every qubit and has no crosstalk, leakage or drift. As a cross-check we repeated the core tests with IBM's own simulated
+\texttt{ibm\_pittsburgh}, which has separate errors for every qubit. P(good) for eight candidates and $k=2$ is \fakeAmp{} there, and the duel error is \fakeDuel{} bare and \fakeCode{} encoded. These are better than our numbers because the compiler gets to pick good qubits.
 
 \section{Running it on a Heron processor}\label{sec:hw}
-Circuits use at most 6 qubits, so 17 copies of the evaluator run side by side on 102 of the 155 allowed qubits. One move takes about $10^4$ shots.
-The runtime path applies XY4 dynamical decoupling and gate and measurement twirling, and noise can be turned \emph{up} on hardware by replacing each CZ with three
-or five. Predictions to test: (i) P(good) at $n=3$, $k=2$ well above 12.5\%, near \ampHeronThree{} on r3; (ii) encoded duels beat bare ones by several times; (iii) both decay with the folding
-factor as in Figs.~\ref{fig:amp} and~\ref{fig:code}. If (i) fell to 12.5\%, the player would be a lottery and we would say so. Crosstalk, leakage and calibration drift are not in
-our model and will make real numbers worse.
+Circuits use at most 6 qubits, so 17 copies of the evaluator run side by side on 102 of the 155 allowed qubits. One move takes 3{,}000 to $10^4$ shots in about five jobs, each depending on the last. We apply XY4 dynamical decoupling and gate and measurement
+twirling. Noise can be turned \emph{up} on hardware by replacing each CZ with three or five.
+
+Our predictions, tested by one command (\texttt{quantumchess prove}) with two jobs: (i) P(good) at $n=3$, $k=2$ lies between \ampHeronThree{} and \fakeAmp{} on r3; (ii) encoded duels beat bare ones several times over; (iii) both get worse with folding.
+We would not be shocked to be wrong about (i) by ten or twenty points, since crosstalk and coherent errors are missing from the model. If it came out at 12.5\%, the player would be a lottery. A game against a person (\texttt{quantumchess match}) runs as
+plain jobs and is saved after each one, so it survives long queues.
 
 \section{Conclusion}
-The honest case for a \emph{quantum} chess player is not strength. It is that the rules are a unitary, the choice of the duel player is made by interference that a
-decohered copy cannot reproduce, faults announce themselves as broken rules, and a small code catches most of them at the noise level of present
-processors. How far the first property pays off depends on fault-tolerant machines with several hundred logical qubits.
+A quantum computer can play chess today in the sense that a move can be decided by interference, at a noise level that present processors have, and in a way that stops working when the coherence is removed. The same circuits can teach the player. None of this makes it strong, and
+on our estimates none of it will be fast. What we take away is a method: small noisy circuits are easy to fool oneself with, and a coin in place of the device is a cheap way to find out. The next step is to run the two jobs of Section~\ref{sec:hw} on a real chip.
 
-\paragraph{Reproduction.} \texttt{scripts/verify\_claims.py} checks the theorems numerically (all but the textbook bound of Proposition~\ref{prop:vote}), \texttt{scripts/run\_studies.py} regenerates the data with
-fixed seeds, and \texttt{scripts/make\_paper.py} writes every measured value in this text from those files.
+\paragraph{Reproduction.} \texttt{scripts/verify\_claims.py} checks the theorems numerically (all but the textbook bound of Proposition~\ref{prop:vote}). \texttt{scripts/run\_studies.py}, \texttt{generality.py} and \texttt{self\_teach.py} regenerate the data with fixed seeds, and
+\texttt{scripts/make\_paper.py} writes the measured values into this text.
 
 \begin{thebibliography}{99}\small
-\bibitem{stenzel} G.~Stenzel et al., \emph{Quantum King-Ring Domination in Chess: A QAOA Approach}, arXiv:2601.00318 (2026).
-\bibitem{hu} M.~Hu, J.-Q.~Hu, E.~Zhou, \emph{Quantum Monte Carlo Tree Search with Fixed Confidence}, arXiv:2609.33132 (2026).
+\bibitem{pokharel} B.~Pokharel, D.~A.~Lidar, \emph{Better-than-classical Grover search via quantum error detection and suppression}, npj Quantum Information 10 (2024), arXiv:2211.04543.
+\bibitem{froland} H.~Froland et al., \emph{Realizing Error Suppression in Partially Fault-Tolerant Quantum Simulations with IBM Quantum Computers}, arXiv:2607.24947 (2026).
 \bibitem{tenev} T.~G.~Tenev, N.~P.~Nedev, N.~V.~Vitanov, \emph{Improvement of performance of Grover's algorithm on three generations of Heron family IBM QPUs without and with topological dynamical decoupling}, arXiv:2604.23228 (2026).
 \bibitem{prism} H.~M.~Tirhekar, C.~Bajaj, \emph{QC PRISM Search: Quantum and Classical Query Methods for Finding Rare Dynamical Regimes}, arXiv:2607.21995 (2026).
-\bibitem{czaban} C.~Czab\'an, O.~K\'alm\'an, S.~N.~Filippov, Z.~Zimbor\'as, \emph{Repetition-code-based readout error detection and correction across hardware platforms and generations}, arXiv:2606.30606 (2026).
-\bibitem{froland} H.~Froland et al., \emph{Realizing Error Suppression in Partially Fault-Tolerant Quantum Simulations with IBM Quantum Computers}, arXiv:2607.24947 (2026).
-\bibitem{candelori} L.~Candelori et al., \emph{Shallow-circuit Supervised Learning on a Quantum Processor}, arXiv:2601.03235 (2026).
-\bibitem{xu} F.~Xu, \emph{State preparation by Grover-type amplification in dimension-reducing Hilbert spaces}, arXiv:2612.11332 (2026).
-\bibitem{brassard} G.~Brassard, P.~H\o yer, M.~Mosca, A.~Tapp, \emph{Quantum amplitude amplification and estimation}, Contemp.\ Math.\ 305 (2002).
+\bibitem{shi} H.-L.~Shi et al., \emph{Coherence depletion in the Grover quantum search algorithm}, Phys.\ Rev.\ A 95, 032307 (2017).
+\bibitem{dong} D.~Dong, C.~Chen, H.~Li, T.-J.~Tarn, \emph{Quantum reinforcement learning}, IEEE Trans.\ Syst.\ Man Cybern.\ B 38, 1207 (2008).
+\bibitem{paparo} G.~D.~Paparo, V.~Dunjko, A.~Makmal, M.~A.~Martin-Delgado, H.~J.~Briegel, \emph{Quantum speedup for active learning agents}, Phys.\ Rev.\ X 4, 031002 (2014).
+\bibitem{saggio} V.~Saggio et al., \emph{Experimental quantum speed-up in reinforcement learning agents}, Nature 591, 229 (2021).
+\bibitem{wiedemann} S.~Wiedemann, D.~Hein, S.~Udluft, C.~Mendl, \emph{Quantum Policy Iteration via Amplitude Estimation and Grover Search}, TMLR (2023), arXiv:2206.04741.
+\bibitem{dayan} P.~Dayan, G.~E.~Hinton, \emph{Using Expectation-Maximization for Reinforcement Learning}, Neural Computation 9, 271 (1997).
+\bibitem{peters} J.~Peters, S.~Schaal, \emph{Reinforcement learning by reward-weighted regression for operational space control}, ICML (2007).
+\bibitem{anthony} T.~Anthony, Z.~Tian, D.~Barber, \emph{Thinking Fast and Slow with Deep Learning and Tree Search}, NeurIPS (2017), arXiv:1705.08439.
+\bibitem{cleve} R.~Cleve, D.~Gavinsky, D.~L.~Yonge-Mallo, \emph{Quantum Algorithms for Evaluating MIN-MAX Trees}, arXiv:0710.5794 (2007).
+\bibitem{hu} M.~Hu, J.-Q.~Hu, E.~Zhou, \emph{Quantum Monte Carlo Tree Search with Fixed Confidence}, arXiv:2609.33132 (2026).
+\bibitem{stenzel} G.~Stenzel et al., \emph{Quantum King-Ring Domination in Chess: A QAOA Approach}, arXiv:2601.00318 (2026).
+\bibitem{cantwell} C.~Cantwell, \emph{Quantum Chess: Developing a Mathematical Framework and Design Methodology for Creating Quantum Games}, arXiv:1906.05836 (2019).
+\bibitem{gidney} C.~Gidney, \emph{How to factor 2048 bit RSA integers with less than a million noisy qubits}, arXiv:2505.15917 (2025).
+\bibitem{babbush} R.~Babbush et al., \emph{Focus beyond Quadratic Speedups for Error-Corrected Quantum Advantage}, PRX Quantum 2, 010103 (2021).
 \bibitem{mottonen} M.~M\"ott\"onen, J.~J.~Vartiainen, V.~Bergholm, M.~M.~Salomaa, \emph{Quantum circuits for general multiqubit gates}, Phys.\ Rev.\ Lett.\ 93, 130502 (2004).
+\bibitem{brassard} G.~Brassard, P.~H\o yer, M.~Mosca, A.~Tapp, \emph{Quantum amplitude amplification and estimation}, Contemp.\ Math.\ 305 (2002).
+\bibitem{regev} O.~Regev, L.~Schiff, \emph{Impossibility of a Quantum Speed-up with a Faulty Oracle}, ICALP (2008), arXiv:1202.1027.
+\bibitem{xu} F.~Xu, \emph{State preparation by Grover-type amplification in dimension-reducing Hilbert spaces}, arXiv:2612.11332 (2026).
 \bibitem{perez} A.~P\'erez-Salinas, A.~Cervera-Lierta, E.~Gil-Fuster, J.~I.~Latorre, \emph{Data re-uploading for a universal quantum classifier}, Quantum 4, 226 (2020).
+\bibitem{bowles} J.~Bowles, S.~Ahmed, M.~Schuld, \emph{Better than classical? The subtle art of benchmarking quantum machine learning models}, arXiv:2403.07059 (2024).
 \bibitem{grassl} M.~Grassl, Th.~Beth, T.~Pellizzari, \emph{Codes for the quantum erasure channel}, Phys.\ Rev.\ A 56, 33 (1997).
+\bibitem{gottesman} D.~Gottesman, \emph{Quantum fault tolerance in small experiments}, arXiv:1610.03507 (2016).
+\bibitem{knuth} D.~E.~Knuth, R.~W.~Moore, \emph{An analysis of alpha-beta pruning}, Artificial Intelligence 6, 293 (1975).
 \end{thebibliography}
 \end{document}

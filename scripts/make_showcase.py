@@ -52,6 +52,9 @@ def charts():
                         for n, rows in zip(names, (one_shot, votes, enc))]
     x = [f"{r['noise']:g}" for r in enc]
     err = lambda k: {"y": [mean(k, v, "error") for v in noises]}
+    learn = load("learning")["curves"]
+    curve = lambda lab: [sum(c) / len(c) for c in zip(*(r["win_loss"] for r in learn if r["label"] == lab))]
+    seeds = sum(r["label"] == "Heron r3" for r in learn)
     return [
         {"title": "Interference finds the good move",
          "text": ["Eight candidates, one good move. Each round of interference moves probability onto it. A copy of the circuit "
@@ -66,7 +69,8 @@ def charts():
          "text": ["The same four-way decision on two bare qubits and on two logical qubits of the [[4,2,2]] code. "
                   "Any single faulty gate or readout after encoding is noticed and that shot is thrown away.",
                   f"At Heron noise the error falls from {mean('duel', 1, 'error'):.2%} to {mean('duel422', 1, 'error'):.2%}, "
-                  f"while {mean('duel422', 1, 'acceptance'):.0%} of shots are kept."],
+                  f"while {mean('duel422', 1, 'acceptance'):.0%} of shots are kept. Pokharel and Lidar measured a similar gain "
+                  "with this search and code on IBM hardware (arXiv:2211.04543). These numbers are simulated."],
          "charts": [{"title": "Wrong answers per accepted shot", "xl": "noise (1 = Heron r3)", "x": [f"{v:g}" for v in noises],
                      "max": 0.4, "unit": "%", "s": [{"n": "Bare qubits", **err("duel")}, {"n": "Error-detected", **err("duel422")}]}]},
         {"title": "What noise does to the chess",
@@ -78,6 +82,14 @@ def charts():
                      "ref": coin_amp["illegal"], "refl": "coin flips", "s": series("illegal")},
                     {"title": "Win probability given away per move", "xl": "noise (1 = Heron r3)", "x": x, "max": 0.28, "unit": "%",
                      "ref": coin_amp["win_loss"], "refl": "coin flips", "s": series("win_loss")}]},
+        {"title": "Learning by looking ahead",
+         "text": ["The player starts from random weights. Each round it loads its moves, the replies it expects and the outcome into one "
+                  "register, keeps the shots whose flag says the line went well, and shifts its weights towards those moves. No engine teaches it.",
+                  f"At Heron noise the loss per move falls from {curve('Heron r3')[0]:.0%} to {curve('Heron r3')[-1]:.1%}. With coin flips in place "
+                  f"of the device it hardly learns, and without looking at the reply it stalls. Means over {seeds} starts."],
+         "charts": [{"title": "Win probability given away per move", "xl": "rounds of self-teaching", "x": list(range(len(curve("Heron r3")))),
+                     "max": 0.24, "unit": "%", "s": [{"n": n, "y": curve(k)} for n, k in
+                                                    (("Heron noise", "Heron r3"), ("No reply", "no lookahead"), ("Coin flips", "coin flips"))]}]},
     ]
 
 

@@ -3,6 +3,7 @@
     python scripts/make_paper.py && (cd paper && pdflatex paper && pdflatex paper)
 """
 import json
+import re
 from pathlib import Path
 
 import matplotlib
@@ -29,7 +30,7 @@ def load(name):
 
 
 def macro(name, value):
-    MACROS[name] = str(value)
+    MACROS[name] = re.sub(r"(?<![-\w.])([+-]\d+\.\d+)", r"\\ensuremath{\1}", str(value))
 
 
 def pct(x, d=1):
@@ -188,7 +189,11 @@ def games():
     g, lines = load("games"), []
     for k, lab in (("amplitude", "amplitude, 1 sample"), ("duel422", "{[[4,2,2]]} duels")):
         for n in sorted({r["noise"] for r in g}):
-            rows = [r for r in g if r["kernel"] == k and r["noise"] == n]
+            fresh = [r for r in load("rematch") if r["kernel"] == k and r["noise"] == n]
+            rows = fresh or [r for r in g if r["kernel"] == k and r["noise"] == n]   # never pooled: the first batch prompted the second
+            if fresh:
+                macro("gFirst" + {0: "Zero", 1: "One", 10: "Ten"}[n],
+                      pct(score([r for r in g if r["kernel"] == k and r["noise"] == n])[0], 0))
             m, lo, hi, cnt = score(rows)
             ill = sum(r["illegal_attempts"] for r in rows) / sum(r["moves"] for r in rows)
             lines.append(f"{lab} & {n:g} & {cnt} & {pct(m, 0)} & [{pct(lo, 0)}, {pct(hi, 0)}] & {ill:.2f} \\\\")
@@ -250,6 +255,48 @@ def generality():
     for snap, tag in names.items():
         e = {k: np.mean([r["error"] for r in g["code_gain"] if r["kernel"] == k and r["snapshot"] == snap]) for k in ("duel", "duel422")}
         macro("codeGain" + tag, f"{e['duel'] / e['duel422']:.1f}")
+
+
+def learning():
+    d = load("learning")
+    base = json.loads((R / "training.json").read_text())
+    fig, ax = plt.subplots(figsize=(4.6, 2.7))
+    for lab, c, name in (("Heron r3", BLUE, "Heron r3 noise"), ("10x Heron r3", AQUA, "10× Heron r3 noise"),
+                         ("no lookahead", ORANGE, "ideal, replies ignored"), ("coin flips", INK, "coin flips")):
+        a = np.array([r["win_loss"] for r in d["curves"] if r["label"] == lab])
+        ax.plot(a.mean(0), color=c, label=name)
+        ax.fill_between(range(a.shape[1]), a.min(0), a.max(0), color=c, alpha=0.13, lw=0)
+    for y, t in ((base["random"][0], "random legal move"), (base["qnn"][0], "trained on Stockfish")):
+        ax.axhline(y, color=SOFT, ls="--", lw=1)
+        ax.text(16.2, y, t, va="center", fontsize=7.5, color=SOFT)
+    ax.set(xlabel="rounds of self-teaching", ylabel="win probability lost", ylim=(0, 0.3), xlim=(0, 16))
+    ax.legend(fontsize=7.5, loc="upper center", ncol=2, bbox_to_anchor=(0.5, 1.22))
+    save(fig, "learning")
+    for lab, tag in (("ideal", "Ideal"), ("Heron r3", "Heron"), ("10x Heron r3", "Ten"), ("no lookahead", "Greedy"), ("coin flips", "Coin")):
+        a = np.array([r["win_loss"] for r in d["curves"] if r["label"] == lab])
+        macro("learn" + tag, f"{a[:, -1].mean():.3f}")
+        macro("learn" + tag + "Range", f"{a[:, -1].min():.3f}--{a[:, -1].max():.3f}")
+        macro("learnStart", f"{a[:, 0].mean():.3f}")
+    macro("learnTeacher", f"{base['qnn'][0]:.3f}")
+    macro("learnRandom", f"{base['random'][0]:.3f}")
+    macro("learnSeeds", len(a))
+    macro("learnShots", f"{next(r['shots'] for r in d['curves'] if r['label'] == 'Heron r3') / 1e6:.2f}")
+    for f, t in (("random", "Random"), ("minimax1", "One"), ("minimax2", "Two")):
+        g = [r["score"] for r in d["games"] if r["foe"] == f]
+        macro("taught" + t, f"{sum(x == 1 for x in g)}/{sum(x == .5 for x in g)}/{sum(x == 0 for x in g)}")
+    p = {r["device"]: r for r in d["play"]}
+    macro("aheadDiff", f"{p['noisy:1']['with'] - p['noisy:1']['without']:+.3f}")
+    macro("aheadCI", "[{:+.3f}, {:+.3f}]".format(*p["noisy:1"]["ci"]))
+    macro("aheadN", p["noisy:1"]["n"])
+    noisy = json.loads((R / "claims.json").read_text())["improvement_survives_noise"]["rows"]
+    for x, t in ((1, "One"), (10, "Ten")):
+        rows = [r for r in noisy if r["noise"] == x]
+        macro("impr" + t, f"{sum(r['improved_of_12'] for r in rows)} of {12 * len(rows)}")
+        macro("imprSure" + t, sum(r["promised"] for r in rows))
+    fake = json.loads((R / "proof_fake_pittsburgh.json").read_text())["results"]["1"]
+    macro("fakeAmp", pct(fake["interference, k=2"]["right"] / fake["interference, k=2"]["shots"]))
+    for k, t in (("bare duel, k=1", "Duel"), ("encoded duel, k=1", "Code")):
+        macro("fake" + t, pct(1 - fake[k]["right"] / fake[k]["accepted"], 2))
 
 
 def training():
@@ -318,7 +365,7 @@ def circuits():
 if __name__ == "__main__":
     import matplotlib.patheffects  # noqa: F401
     OUT.mkdir(parents=True, exist_ok=True)
-    for fn in (training, evolution, circuits, amplification, code, play_quality, games, generality):
+    for fn in (training, evolution, circuits, amplification, code, play_quality, games, generality, learning):
         try:
             fn()
             print("ok", fn.__name__)

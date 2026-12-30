@@ -33,8 +33,8 @@ def games():
 
 
 def rematch():
-    """80 fresh games each at zero and Heron noise against an ideal copy: `games` was too small to tell them apart."""
-    cells = [dict(kernel="duel422", noise=n, seed=s, opening=s // 2 % 8, foe="ideal") for n in (0, 1) for s in range(16, 96)]
+    """80 fresh games per noise level against an ideal copy: the 16 in `games` were too few to tell the levels apart."""
+    cells = [dict(kernel="duel422", noise=n, seed=s, opening=s // 2 % 8, foe="ideal") for n in (0, 1, 10) for s in range(16, 96)]
     return run(st.game_cell, cells)
 
 

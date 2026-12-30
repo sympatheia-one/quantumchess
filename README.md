@@ -81,9 +81,13 @@ This path is tested against IBM's simulated Heron backends and a mock job queue.
 
 It is not a stronger chess computer: a conventional engine beats it easily, there is no speed-up at this size, and the quantum
 evaluator performs the same as a linear model on the same features. On small devices a classical step evaluates the oracle before loading it.
-What is genuinely quantum, and tested against a control: every decision of the default `duel422` player is a Grover step, and the
+What is quantum here, and tested against a control: every decision of the default `duel422` player is a Grover step, and the
 same circuit without coherence gives a uniformly random answer. The `amplitude` player switches amplification on only where it
 helps (about half of its circuits at Heron noise); otherwise it samples the amplitudes it loaded, which a classical sampler could also do.
+
+The four-way search in the [[4,2,2]] code was run on IBM hardware by Pokharel and Lidar (arXiv:2211.04543) before us; what is added here is
+its use as a chess decision and an error budget. The player can also teach itself: `scripts/self_teach.py` starts from random weights, loads
+move, reply and outcome into one register, and learns from the shots whose flag says the line went well. Prior work is listed in the paper.
 
 ## Layout
 
