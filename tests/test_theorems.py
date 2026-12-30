@@ -137,3 +137,17 @@ def test_bits_that_remember_the_stream():
                 d = np.zeros(W.shape, float)
                 d[f, k] = 1e-5
                 assert abs((brute(W + d, kind) - brute(W - d, kind)) / 2e-5 - da[i, k]) < 1e-5
+
+
+def test_one_qubit_answers_two_questions_better_than_one_bit():
+    from itertools import product
+    facts = list(product((1, -1), repeat=2))
+    best = 0                                                # every way to keep one bit, every way to answer from it
+    for keep in product((0, 1), repeat=4):
+        for answer in product((1, -1), repeat=4):           # answer[2 * bit + question]
+            best = max(best, np.mean([answer[2 * keep[i] + j] == x[j] for i, x in enumerate(facts) for j in (0, 1)]))
+    assert best == 0.75
+    for x in facts:                                         # our first layer, then RY for the question; angles RY, RZ, RY
+        for j, turn in enumerate((0, -math.pi / 2)):
+            p = probabilities(np.array([math.pi / 2 - x[0] * math.pi / 4, (1 - x[1]) * math.pi / 2, turn]), 1, 1)[0]
+            assert abs(p[0 if x[j] == 1 else 1] - math.cos(math.pi / 8) ** 2) < 1e-12
