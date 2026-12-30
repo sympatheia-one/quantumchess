@@ -87,15 +87,20 @@ def values(a, name):
 
 
 def games(a, name):
-    """Many games side by side against the two-ply search: one job holds every legal move of every running game."""
+    """Many games side by side: one job holds every legal move of every running game. The opponent is the two-ply search or,
+    with --engine LEVEL, Fairy-Stockfish at 1000 nodes a move; its replies are not repeatable, so they are kept in the file."""
     path = ROOT / f"runs/hw_games_{name}.json"
+    engine = None
+    if a.engine is not None:
+        from shogi_studies import Fairy
+        engine = Fairy(a.engine, nodes=1000)
     if path.exists():
         led = Ledger(path)
     else:
         led, rng = Ledger.new(path, a.device, seed=a.seed, budget=a.budget, job_cap=120), random.Random(a.seed)
         starts = [opening(rng) for _ in range(a.games // 2)]
         led.state["starts"] = [[p.uci(m) for p, m in zip(g.positions, g.moves)] for g in starts for _ in (0, 1)]
-        led.state["rival"] = a.rival
+        led.state["rival"], led.state["engine"], led.state["replies"] = a.rival, a.engine, {}
         led.save()
     net, s = primed(), led.state
     table = []
@@ -109,6 +114,13 @@ def games(a, name):
 
     def reply(i, g, r):
         if not done(g) and g.now.side != seat(i):
+            if engine:
+                at = f"{i}:{len(g.moves)}"
+                if at not in s["replies"]:
+                    s["replies"][at] = g.now.uci(engine.move(g))
+                    led.save()
+                g.push(g.now.parse(s["replies"][at]))
+                return
             keys = np.array([sp.key(sp.pack(p)) for p in g.positions] + [0], np.uint64)
             checks, out = np.array([p.in_check for p in g.positions] + [False]), np.empty((256, 3), np.int64)
             pos = sp.pack(g.now)
@@ -174,7 +186,9 @@ def games(a, name):
             g.push(table[i].moves[len(g.moves)])
     m, e = np.concatenate([p["measured"] for p in s["plies"]]), np.concatenate([p["exact"] for p in s["plies"]])
     pairs = np.array(points).reshape(-1, 2).mean(1)
-    result = dict(device=s["device"], games=len(table), points=points, score=float(np.mean(points)), ci=float(1.96 * pairs.std(ddof=1) / len(pairs) ** 0.5),
+    if engine:
+        engine.say("quit")
+    result = dict(device=s["device"], engine=s.get("engine"), games=len(table), points=points, score=float(np.mean(points)), ci=float(1.96 * pairs.std(ddof=1) / len(pairs) ** 0.5),
                   shots=a.shots, turns=turn, boards=len(m), decisions=len(regret), same_move=same / len(regret), regret=float(np.mean(regret)),
                   rms=float(np.sqrt(np.mean((m - e) ** 2))), correlation=float(np.corrcoef(m, e)[0, 1]), slope=float(np.polyfit(e, m, 1)[0]),
                   seconds=s["qpu_seconds"], jobs=[c.get("job_id") for c in s["calls"]],
@@ -222,6 +236,7 @@ if __name__ == "__main__":
     ap.add_argument("--folds", type=int, nargs="+", default=[1, 3, 5])
     ap.add_argument("--games", type=int, default=20)
     ap.add_argument("--rival", type=int, default=2, help="depth of the material search")
+    ap.add_argument("--engine", type=int, help="play Fairy-Stockfish at this skill level instead")
     ap.add_argument("--updates", type=int, default=120)
     ap.add_argument("--start", type=int, default=0)
     ap.add_argument("--seed", type=int, default=0)
@@ -229,6 +244,6 @@ if __name__ == "__main__":
     a = ap.parse_args()
     if a.device.startswith("ibm:") and not a.confirm:
         sys.exit("This uses QPU time; add --confirm.")
-    name = re.sub(r"[^A-Za-z0-9_]", "", a.device.replace("ibm:", "").replace("results/calibration_", "").replace(".json", "")) + (f"_seed{a.seed}" if a.seed else "")
+    name = re.sub(r"[^A-Za-z0-9_]", "", a.device.replace("ibm:", "").replace("results/calibration_", "").replace(".json", "")) + (f"_seed{a.seed}" if a.seed else "") + (f"_engine{a.engine}" if a.engine is not None else "")
     result = globals()[a.part](a, name)
     (ROOT / f"results/shogi_hw_{a.part}_{name}.json").write_text(json.dumps(result, indent=1))
