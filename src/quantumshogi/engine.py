@@ -1,6 +1,6 @@
 """The quantum player: every legal move becomes a board, every board a circuit, and the best measured value is played.
 
-One move is one job. With 4 ensemble members and 35 legal moves that is 140 six-qubit circuits, and a 156-qubit chip
+One move is one job. With 4 ensemble members and 35 legal moves that is 140 six-qubit circuits, and a 156-qubit QPU
 runs about two dozen of them side by side. `replies=k` spends a second job on all answers to the k best moves.
 """
 from __future__ import annotations
@@ -120,7 +120,7 @@ class QuantumPlayer:
         return value, error, spread, len(ask) * self.net.members
 
 
-# -- a fast stand-in for the chip -------------------------------------------------------------------------------------
+# -- a fast stand-in for the QPU -------------------------------------------------------------------------------------
 def heron_noise(scale: float = 1.0, snapshot: str = "FakePittsburgh", n: int = 6, fold: int = 1) -> np.ndarray:
     """The five numbers of selfplay.noisy_probabilities from a Heron calibration, all error rates times `scale`.
     `snapshot` is a class of qiskit-ibm-runtime or a JSON file with medians; `fold` repeats every CZ, as on hardware."""

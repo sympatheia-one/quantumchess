@@ -1,9 +1,9 @@
 """Where do the moves come from? Take the bitstrings that IBM returned for the ten games against Fairy-Stockfish and play the
 games again from nothing but them; then pull parts of the quantum computer out and see what is left.
 
-    python scripts/shogi_evidence.py fetch     # once, with the IBM account that ran the jobs: results/shogi_chip_bits.npz
+    python scripts/shogi_evidence.py fetch     # once, with the IBM account that ran the jobs: results/shogi_qpu_bits.npz
     python scripts/shogi_evidence.py check     # offline: results/shogi_evidence.json
-    python scripts/shogi_evidence.py page      # docs/shogi/chip.js, the data of the replay page
+    python scripts/shogi_evidence.py page      # docs/shogi/qpu.js, the data of the replay page
 """
 import argparse
 import base64
@@ -22,7 +22,7 @@ from quantumshogi.rules import Game  # noqa: E402
 from shogi_studies import rival, score  # noqa: E402
 
 MATCH = ROOT / "results/shogi_hw_games_ibm_kingston_engine0.json"
-BITS = ROOT / "results/shogi_chip_bits.npz"
+BITS = ROOT / "results/shogi_qpu_bits.npz"
 
 
 def fetch(a):
@@ -54,7 +54,7 @@ def fetch(a):
 
 
 def decisions(match):
-    """Every decision of the chip, in the order of the jobs: (job, game, legal moves, boards after them, rows in the job).
+    """Every decision of the QPU, in the order of the jobs: (job, game, legal moves, boards after them, rows in the job).
     Row -1 marks a move that the rules settle, by mate or repetition; `fixed` has its value."""
     games = []
     for line in match["moves"]:
@@ -116,21 +116,21 @@ def check(a):
         plain = np.array([probabilities(x, net.n, net.layers, False) for x in ang])
         walk = np.array([measured_every_layer(x, net.n, net.layers) for x in ang])
         coin = lambda: values(rng.multinomial(256, np.full(64, 1 / 64), size=real.shape[:2]).astype(float))
-        jobs.append(dict(chip=values(real), exact=values(exact), swapped=[values(real[:, rng.permutation(len(asked))]) for _ in range(20)],
+        jobs.append(dict(qpu=values(real), exact=values(exact), swapped=[values(real[:, rng.permutation(len(asked))]) for _ in range(20)],
                          coin=[coin() for _ in range(20)],
                          no_cz=values(plain), walk=values(walk)))
-    same = {k: [] for k in ("chip", "swapped", "coin", "no_cz", "walk")}
+    same = {k: [] for k in ("qpu", "swapped", "coin", "no_cz", "walk")}
     replayed, by_rules, choices = 0, 0, []
     for d in ds:
         pick = lambda v: int(np.argmax(np.where(d["row"] < 0, d["fixed"], np.asarray(v)[d["row"]])))
         j = jobs[d["turn"]]
-        chip, exact = pick(j["chip"]), pick(j["exact"])
-        replayed += d["moves"][chip] == d["played"]
-        if d["row"][chip] < 0:
+        mine, exact = pick(j["qpu"]), pick(j["exact"])
+        replayed += d["moves"][mine] == d["played"]
+        if d["row"][mine] < 0:
             by_rules += 1                      # mate or repetition: the rules decide, whatever the circuit says
             continue
         choices.append(int((d["row"] >= 0).sum()))
-        same["chip"].append(chip == exact), same["no_cz"].append(pick(j["no_cz"]) == exact), same["walk"].append(pick(j["walk"]) == exact)
+        same["qpu"].append(mine == exact), same["no_cz"].append(pick(j["no_cz"]) == exact), same["walk"].append(pick(j["walk"]) == exact)
         for k in ("swapped", "coin"):
             same[k].append(np.mean([pick(v) == exact for v in j[k]]))
     out = dict(decisions=len(ds), replayed=int(replayed), by_rules=by_rules, by_circuit=len(choices), circuits=int(first[-1]),
@@ -144,7 +144,7 @@ def check(a):
 
 
 def page(a):
-    """docs/shogi/chip.js: the ten games and every count behind them, for the replay page."""
+    """docs/shogi/qpu.js: the ten games and every count behind them, for the replay page."""
     match, z = json.loads(MATCH.read_text()), np.load(BITS)
     first = np.concatenate([[0], np.cumsum(z["rows"])])
     ev = json.loads((ROOT / "results/shogi_evidence.json").read_text())
@@ -154,8 +154,8 @@ def page(a):
                 boards=(np.diff(first) // 4).tolist(), wires=z["wires"][0].tolist(), edges=z["edges"].tolist(), decisions=ds,
                 same=ev["same"], games={k: v["score"] for k, v in ev["games"].items()}, by_circuit=ev["by_circuit"])
     assert z["counts"].max() < 256 and (z["wires"] == z["wires"][0]).all()
-    out = ROOT / "docs/shogi/chip.js"
-    out.write_text("const CHIP=" + json.dumps(data, separators=(",", ":")) + ";\nCHIP.counts='" + base64.b64encode(z["counts"].astype(np.uint8).tobytes()).decode() + "';\n")
+    out = ROOT / "docs/shogi/qpu.js"
+    out.write_text("const GAMES=" + json.dumps(data, separators=(",", ":")) + ";\nGAMES.counts='" + base64.b64encode(z["counts"].astype(np.uint8).tobytes()).decode() + "';\n")
     print(out.stat().st_size, "bytes")
 
 

@@ -1,4 +1,4 @@
-"""The experiments of paper/minishogi.tex on a real chip, and the same ones on a simulator. Uses QPU time: read --help first.
+"""The experiments of paper/minishogi.tex on a real QPU, and the same ones on a simulator. Uses QPU time: read --help first.
 
     python scripts/shogi_hardware.py values --device ibm:ibm_fez --confirm     # about 15 s of QPU time
     python scripts/shogi_hardware.py games  --device ibm:ibm_fez --confirm     # 20 games at once, about 4 min
@@ -234,8 +234,8 @@ def games(a, name):
 
 
 def learn(a, name):
-    """One circuit learns on the chip from random angles, one job per update. Strength is then measured in exact simulation, over many
-    games, so it shows what the training did and not how noisy the chip is. --device coin is the control."""
+    """One circuit learns on the QPU from random angles, one job per update. Strength is then measured in exact simulation, over many
+    games, so it shows what the training did and not how noisy the QPU is. --device coin is the control."""
     path = ROOT / f"runs/hw_learn_{name}.json"
     start = list(checkpoints())[a.start]
     net = Net.load(checkpoints()[start]).member(0)

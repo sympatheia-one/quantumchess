@@ -121,14 +121,14 @@ def shogi_board(ax, p, moves=()):
                 piece(x, y, i + 1 + 10 * side)
                 where.setdefault(25 + i if side == 0 else ("far", i), (x, y))
                 x += .85
-        ax.text(0, y, "chip" if side == 0 else "engine", va="center", color=SOFT, fontsize=7.5)
+        ax.text(0, y, "QPU" if side == 0 else "engine", va="center", color=SOFT, fontsize=7.5)
     for m, colour in moves:
         ax.annotate("", where[m.to], where[m.frm], arrowprops=dict(arrowstyle="-|>,head_length=.5,head_width=.25", color=colour, lw=2.4, shrinkA=5, shrinkB=1))
     ax.set(xlim=(-.1, 5.1), ylim=(-1.2, 6.2))
 
 
 def evidence_figure(game=0, step=3):
-    """One move of a real game, from the board to the chip and back, and what is left when parts are pulled out."""
+    """One move of a real game, from the board to the QPU and back, and what is left when parts are pulled out."""
     from shogi_evidence import BITS, MATCH, decisions
     match, z, ev, net = json.loads(MATCH.read_text()), np.load(BITS), load("evidence"), primed()
     d = [d for d in decisions(match) if d["game"] == game][step]
@@ -195,7 +195,7 @@ def evidence_figure(game=0, step=3):
     save(fig, "shogi_evidence")
     macro("evDecisions", ev["decisions"]), macro("evRules", ev["by_rules"]), macro("evCircuit", ev["by_circuit"]), macro("evBits", f"{ev['bitstrings'] / 1e6:.2f}")
     macro("evCircuits", f"{ev['circuits']:,}"), macro("evJob", str(z["jobs"][t])), macro("evMove", d["now"].uci(d["played"])), macro("evMoves", len(v))
-    for name, key in (("Chip", "chip"), ("Swapped", "swapped"), ("Coin", "coin"), ("NoCz", "no_cz"), ("Walk", "walk")):
+    for name, key in (("Qpu", "qpu"), ("Swapped", "swapped"), ("Coin", "coin"), ("NoCz", "no_cz"), ("Walk", "walk")):
         macro("evSame" + name, pct(ev["same"][key]))
     for name, key in (("Full", "trained circuit"), ("NoCz", "CZ gates removed"), ("Walk", "measured after every layer"), ("Coin", "coin flips for bits")):
         macro("evGames" + name, pct(ev["games"][key]["score"]))
@@ -350,7 +350,7 @@ def device_figure():
         x = [r["seconds"] / 60 for r in d["log"]]
         for key, colour, label in (("greedy", AQUA, "against greedy"), ("search 2", BLUE, "against two-ply search")):
             ax.plot(x, [r[key]["score"] for r in d["log"]], style, color=colour, marker="o" if style == "-" else None, ms=3.5,
-                    label=label + ("" if style == "-" else ", coin-flip chip"))
+                    label=label + ("" if style == "-" else ", coin-flip QPU"))
     ax.set(xlabel="processor time (minutes)", ylabel="score", ylim=(0, 1.04), xlim=(0, None))
     ax.legend(loc="center left", bbox_to_anchor=(1.0, 0.5), fontsize=7.5)
     save(fig, "shogi_device")
@@ -358,11 +358,11 @@ def device_figure():
     macro("devStart", pct(a["greedy"]["score"])), macro("devEnd", pct(b["greedy"]["score"]))
     macro("devStartTwo", pct(a["search 2"]["score"])), macro("devEndTwo", pct(b["search 2"]["score"]))
     macro("devFrom", f"{main['start']:,}".replace(",", "{,}")), macro("devUpdates", b["update"]), macro("devPerUpdate", f"{b['seconds'] / b['update']:.0f}")
-    macro("devControlSentence", f"With a coin-flip chip the same training ends at {pct(c['greedy']['score'])} and {pct(c['search 2']['score'])}.")
+    macro("devControlSentence", f"With a coin-flip QPU the same training ends at {pct(c['greedy']['score'])} and {pct(c['search 2']['score'])}.")
 
 
 def hardware_figure():
-    """The real chip next to a simulation with the error rates of that chip on that day."""
+    """The real QPU next to a simulation with the error rates of that QPU on that day."""
     chips = [c for c in ("ibm_kingston", "ibm_fez") if (R / f"shogi_hw_values_{c}.json").exists()]
     real, sim = ({c: load(f"hw_values_{pre}{c}")["runs"] for c in chips} for pre in ("", "sim1"))
     main = chips[0]

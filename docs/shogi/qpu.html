@@ -1,6 +1,6 @@
 <!DOCTYPE html>
-<html lang="en"><head><meta charset="utf-8"><title>Ten games on a quantum chip</title>
-<meta name="claude:search" content="Replay of ten minishogi games that an IBM quantum chip played against the engine Fairy-Stockfish. Step through the moves, see which qubits worked on each and the bitstrings they returned, and swap the source of the bits to watch the move change. A dark lacquer page with a wooden board, kanji pieces and a map of 156 qubits.">
+<html lang="en"><head><meta charset="utf-8"><title>Ten games on a QPU</title>
+<meta name="claude:search" content="Replay of ten minishogi games that an IBM QPU played against the engine Fairy-Stockfish. Step through the moves, see which qubits worked on each and the bitstrings they returned, and swap the source of the bits to watch the move change. A dark lacquer page with a wooden board, kanji pieces and a map of 156 qubits.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Shippori+Mincho+B1:wght@600;800&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap">
 <style>
@@ -44,38 +44,38 @@ select{font:500 15px "Zen Kaku Gothic New",system-ui,sans-serif;min-height:44px;
 <div id="game"><p id="say" aria-live="polite"></p>
 <div id="stage"><svg id="board" viewBox="0 0 500 660" role="img" aria-label="Minishogi board"></svg></div>
 <div class="seg"><button id="prev">Previous move</button><button id="next">Next move</button><button id="auto">Play through</button></div></div>
-<div><h1>Ten games on a quantum chip</h1>
+<div><h1>Ten games on a QPU</h1>
 <p class="soft">These games were played by <span id="machine">ibm_kingston</span>, a 156-qubit IBM Heron, against the engine Fairy-Stockfish at level 0. Nothing is simulated in the first setting below: the page averages the bitstrings that IBM returned and picks the largest value.</p>
 <label for="which">Game</label><select id="which"></select>
 <fieldset><legend>Where the bits come from</legend><div class="seg" id="source"></div></fieldset>
 <p id="verdict" aria-live="polite"></p>
 <h3>Value of its moves</h3><div id="moves"></div></div>
 </div></section>
-<section class="deep"><h2>One move is four circuits on the chip</h2>
-<div class="two"><div><p id="where"></p><svg id="chip" viewBox="0 0 640 622" role="img" aria-label="Map of the 156 qubits of the chip"></svg><p class="soft">Filled: the 24 qubits that worked on this move. Grey: qubits busy with other moves in the same shot. Outlined: idle.</p></div>
+<section class="deep"><h2>One move is four circuits on the QPU</h2>
+<div class="two"><div><p id="where"></p><svg id="map" viewBox="0 0 640 622" role="img" aria-label="Map of the 156 qubits of the QPU"></svg><p class="soft">Filled: the 24 qubits that worked on this move. Grey: qubits busy with other moves in the same shot. Outlined: idle.</p></div>
 <div><p id="what"></p><div id="hists"></div><p class="soft">Each bar is one of the 64 bitstrings, ordered by its learned score from −1 to 1, for the side to move after this move. The four averages, with the sign turned, give the value of the move.</p></div></div></section>
 <section><h2>Pull out a part</h2>
-<p>All ten games, <span id="n"></span> decisions that the circuit had to make. The left column asks how often the best move of the undisturbed circuit is still found. The first row there is the chip itself. The right column is the score in simulated games against a search that looks two moves deep.</p>
+<p>All ten games, <span id="n"></span> decisions that the circuit had to make. The left column asks how often the best move of the undisturbed circuit is still found. The first row there is the QPU itself. The right column is the score in simulated games against a search that looks two moves deep.</p>
 <div class="parts" id="parts"></div>
 <p>With coin flips the rest of the program is still there, the rules, the learned table and the averaging, and it loses nearly every game. Measuring all qubits after every layer keeps every gate and angle but leaves nothing to interfere: what remains is a classical random walk, and it plays much worse. Removing the CZ gates costs less. Most of the skill sits in single qubits that interfere with themselves, and a smaller part in their entanglement.</p></section>
 <section class="deep"><h2>What the laptop does</h2>
 <p>It lists the legal moves, adds up the learned angles of the twelve pieces, sends the circuits, averages the scores of the bitstrings and takes the largest. It also spots a mate in one and a repetition by the rules; that settled <span id="rules"></span> of the <span id="all"></span> moves. It has no search and no other opinion about a position.</p>
-<p>Six qubits are easy to simulate, so the games show that the chip decides, not that only a chip could. <a href="index.html">Play against it yourself</a>.</p></section>
-<script src="engine.js"></script><script src="weights.js"></script><script src="chip.js"></script>
+<p>Six qubits are easy to simulate, so the games show that the QPU decides, not that only a QPU could. <a href="index.html">Play against it yourself</a>.</p></section>
+<script src="engine.js"></script><script src="weights.js"></script><script src="qpu.js"></script>
 <script>{
-const $=i=>document.getElementById(i),S=Shogi,C=CHIP,KANJI=' 歩銀金角飛玉と全馬龍',LAT=' PSGBRK';
+const $=i=>document.getElementById(i),S=Shogi,C=GAMES,KANJI=' 歩銀金角飛玉と全馬龍',LAT=' PSGBRK';
 const net=S.load(WEIGHTS[Object.keys(WEIGHTS).map(Number).sort((a,b)=>a-b).pop()]),raw=Uint8Array.from(atob(C.counts),c=>c.charCodeAt(0)),HUE=['var(--s1)','var(--s2)','var(--s3)','var(--s4)'],M=net.members;
 const start=[0];C.boards.forEach(n=>start.push(start.at(-1)+4*n));
 const got=(job,board,e)=>{const r=start[job]+e*C.boards[job]+board;return raw.subarray(64*r,64*r+64)};
 const mean=(n,c)=>{let s=0,t=0;for(let i=0;i<64;i++){s+=n[i]*c[i];t+=n[i]}return s/t};
-const SOURCE=[['chip','the chip'],['swapped','the chip, another board'],['coin','coin flips'],['walk','measured after every layer'],['no_cz','no CZ gates']];
+const SOURCE=[['qpu','the QPU'],['swapped','the QPU, another board'],['coin','coin flips'],['walk','measured after every layer'],['no_cz','no CZ gates']];
 const lines=C.moves.map(t=>{const l=[S.start()];for(const w of t.split(' ')){const p=l.at(-1);l.push(S.push(p,S.legal(p).find(m=>S.text(p,m)===w)))}return l});
-let game=0,step=0,source='chip',pick=null,timer=null,cache={};
+let game=0,step=0,source='qpu',pick=null,timer=null,cache={};
 const steps=g=>C.decisions.filter(d=>d.game===g);
 
 // four histograms (or probabilities) for move k of decision d, from the chosen source
 function bits(d,k,src){const job=d.job,b=d.row[k];if(b<0)return null;const E=[...Array(M).keys()];
- if(src==='chip')return E.map(e=>got(job,b,e));
+ if(src==='qpu')return E.map(e=>got(job,b,e));
  if(src==='swapped')return E.map(e=>got(job,(b+7+11*e)%C.boards[job],e));
  if(src==='coin')return E.map(e=>{const n=new Array(64).fill(0);let r=(d.job*7919+b*104729+e*1299709+1)>>>0;for(let i=0;i<256;i++){r^=r<<13;r>>>=0;r^=r>>>17;r^=r<<5;r>>>=0;n[r>>>26]++}return n});
  const p=lines[d.game][d.ply],q=S.push(p,S.legal(p).find(m=>S.text(p,m)===d.moves[k])),rows=S.features(q);
@@ -83,7 +83,7 @@ function bits(d,k,src){const job=d.job,b=d.row[k];if(b<0)return null;const E=[..
 function values(d,src){const key=d.game+':'+d.ply+':'+src;return cache[key]??=d.moves.map((t,k)=>{if(d.row[k]<0)return{t,k,v:d.fixed[k],rule:true};const h=bits(d,k,src);return{t,k,h,v:-h.reduce((s,n,e)=>s+mean(n,net.c[e]),0)/M}})}
 const best=v=>v.reduce((a,b)=>b.v>a.v?b:a);
 const played=d=>C.moves[d.game].split(' ')[d.ply];
-let replayed=0;for(const d of C.decisions)replayed+=best(values(d,'chip')).t===played(d);
+let replayed=0;for(const d of C.decisions)replayed+=best(values(d,'qpu')).t===played(d);
 
 function koma(c,x,y,s,extra=''){const k=c>10?c-10:c,theirs=(c>10)!==extra.flip,h=s*.5,w=s*.44;
  return `<g transform="translate(${x} ${y})${theirs?' rotate(180)':''}"><path d="M0 ${-h} L${w*.8} ${-h*.62} L${w} ${h*.92} L${-w} ${h*.92} L${-w*.8} ${-h*.62}Z" fill="var(--edge)" transform="translate(0 ${s*.05})"/><path d="M0 ${-h} L${w*.8} ${-h*.62} L${w} ${h*.86} L${-w} ${h*.86} L${-w*.8} ${-h*.62}Z" fill="var(--koma)" stroke="var(--line)" stroke-width="1"/>
@@ -96,41 +96,41 @@ function draw(d,choice){const p=lines[d.game][d.ply],b=p.b,h=p.h,U=87,X=32,Y=110
  const at=s=>[X+(s%5)*U+U/2,Y+(4-Math.floor(s/5))*U-4+U/2];
  for(let s=0;s<25;s++){const[x,y]=at(s);o+=`<rect x="${x-U/2}" y="${y-U/2}" width="${U}" height="${U}" fill="${hot.includes(s)?'#f3cf86':'transparent'}" stroke="var(--line)" stroke-width="2"/>${b[s]?koma(b[s],x,y,74,{flip:false}):''}`}
  for(let i=0;i<5;i++)o+=`<text class="sm" x="${X+i*U+U/2}" y="${Y+5*U+13}" font-size="15" text-anchor="middle" fill="var(--line)">${'abcde'[p.side?4-i:i]}</text><text class="sm" x="${X+5*U+13}" y="${Y+(4-i)*U+U/2+2}" font-size="15" text-anchor="middle" fill="var(--line)">${p.side?5-i:i+1}</text>`;
- const hand={};[[1,40,'Engine'],[0,614,'Chip']].forEach(([w,y,t])=>{let x=130,any=0;o+=`<text class="sm" x="16" y="${y+6}" font-size="17" fill="var(--soft)">${t}</text>`;h[w].forEach((n,i)=>{if(!n)return;any=1;if(!w)hand[25+i]=[x,y];o+=koma(w?i+11:i+1,x,y,62,{flip:false})+(n>1?`<text class="sm" x="${x+28}" y="${y-18}" font-size="16" text-anchor="middle" fill="var(--ink)">×${n}</text>`:'');x+=76});if(!any)o+=`<text class="sm" x="98" y="${y+6}" font-size="17" fill="var(--soft)">holds nothing</text>`});
+ const hand={};[[1,40,'Engine'],[0,614,'QPU']].forEach(([w,y,t])=>{let x=130,any=0;o+=`<text class="sm" x="16" y="${y+6}" font-size="17" fill="var(--soft)">${t}</text>`;h[w].forEach((n,i)=>{if(!n)return;any=1;if(!w)hand[25+i]=[x,y];o+=koma(w?i+11:i+1,x,y,62,{flip:false})+(n>1?`<text class="sm" x="${x+28}" y="${y-18}" font-size="16" text-anchor="middle" fill="var(--ink)">×${n}</text>`:'');x+=76});if(!any)o+=`<text class="sm" x="98" y="${y+6}" font-size="17" fill="var(--soft)">holds nothing</text>`});
  const arrow=(t,colour,dash)=>{const m=S.legal(p).find(m=>S.text(p,m)===t),A=m.from<25?at(m.from):hand[m.from],B=at(m.to),L=Math.hypot(B[0]-A[0],B[1]-A[1]),u=[(B[0]-A[0])/L,(B[1]-A[1])/L],e=[B[0]-u[0]*12,B[1]-u[1]*12],s=[e[0]-u[0]*22,e[1]-u[1]*22];
   return `<g stroke="${colour}" fill="${colour}" opacity=".92"><path d="M${A[0]+u[0]*18} ${A[1]+u[1]*18}L${s[0]} ${s[1]}" stroke-width="9" fill="none" ${dash?'stroke-dasharray="14 9"':'stroke-linecap="round"'}/><path stroke="none" d="M${e[0]} ${e[1]}L${s[0]-u[1]*15} ${s[1]+u[0]*15}L${s[0]+u[1]*15} ${s[1]-u[0]*15}Z"/></g>`};
  const real=played(d);o+=arrow(real,'#c32a12',choice.t!==real);if(choice.t!==real)o+=arrow(choice.t,'#14418b',false);
  $('board').innerHTML=o}
 
 const xy=(()=>{const P=[];for(let r=0;r<8;r++)for(let f=0;f<16;f++)P[20*r+f]=[f,2*r];for(const[a,b]of C.edges)if(a%20<16&&b%20>=16&&Math.floor(a/20)===Math.floor(b/20))P[b]=[P[a][0],P[a][1]+1];return P.map(([x,y])=>[20+x*40,16+y*42])})();
-function chipMap(d,k){const b=d.row[k],J=C.boards[d.job],n=C.wires.length,mine={},busy=new Set(),pair=new Set(),rows=4*J;
+function qubitMap(d,k){const b=d.row[k],J=C.boards[d.job],n=C.wires.length,mine={},busy=new Set(),pair=new Set(),rows=4*J;
  C.wires.forEach((w,c)=>{w.forEach(q=>busy.add(q));w.slice(1).forEach((q,i)=>pair.add(Math.min(q,w[i])+'-'+Math.max(q,w[i])))});
  const copy=b<0?[]:[0,1,2,3].map(e=>(e*J+b)%n);copy.forEach((c,e)=>C.wires[c].forEach(q=>(mine[q]??=[]).push(e)));
  let o='';for(const[a,c]of C.edges){const m=mine[a]&&mine[c]&&pair.has(a+'-'+c),on=pair.has(a+'-'+c);o+=`<path d="M${xy[a]}L${xy[c]}" stroke="${m?HUE[mine[a][0]]:on?'#8d6a62':'var(--rule)'}" stroke-width="${m?7:on?4:2}"/>`}
  xy.forEach(([x,y],q)=>{const m=mine[q];o+=`<circle cx="${x}" cy="${y}" r="${m?13:9}" fill="${m?HUE[m[0]]:busy.has(q)?'#8d6a62':'var(--deep)'}" stroke="${m?'var(--ink)':busy.has(q)?'none':'var(--rule)'}" stroke-width="2"><title>qubit ${q}</title></circle>`});
- $('chip').innerHTML=o;return copy}
+ $('map').innerHTML=o;return copy}
 
 function show(){const D=steps(game),d=D[step],v=values(d,source),b=best(v),real=played(d),order=[...v].sort((x,y)=>y.v-x.v);if(pick===null||!v[pick])pick=b.k;
  const sel=v[pick],res=C.points[game];draw(d,b);
- $('say').textContent=`Move ${step+1} of ${D.length}: the chip played ${real}.`+(step===D.length-1?res?' It won.':' It lost.':'');
- $('verdict').innerHTML=(b.rule?`${b.v>0?'Mate: the rules decide, no circuit is needed.':'The rules decide.'}`:source==='chip'?`The chip’s bits choose ${b.t}.`:b.t===real?`These bits choose ${b.t} as well.`:`These bits choose ${b.t} (blue arrow) instead of ${real}.`)+(source==='chip'?`<br><span class="soft" style="font-weight:400;font-size:16px">Your browser has just redone all ${C.decisions.length} moves of the ten games from the bits alone: ${replayed} agree.</span>`:'');
+ $('say').textContent=`Move ${step+1} of ${D.length}: the QPU played ${real}.`+(step===D.length-1?res?' It won.':' It lost.':'');
+ $('verdict').innerHTML=(b.rule?`${b.v>0?'Mate: the rules decide, no circuit is needed.':'The rules decide.'}`:source==='qpu'?`The QPU’s bits choose ${b.t}.`:b.t===real?`These bits choose ${b.t} as well.`:`These bits choose ${b.t} (blue arrow) instead of ${real}.`)+(source==='qpu'?`<br><span class="soft" style="font-weight:400;font-size:16px">Your browser has just redone all ${C.decisions.length} moves of the ten games from the bits alone: ${replayed} agree.</span>`:'');
  const top=order.slice(0,6);if(!top.some(x=>x.t===real))top[5]=order.find(x=>x.t===real);
  $('moves').innerHTML=top.map(x=>`<button class="row" data-k="${x.k}" aria-pressed="${x.k===pick}"><span>${x.t}</span><span class="track"><i style="width:${(x.v+1)*50}%"></i></span><span>${x.rule?x.v>0?'mate':'rules':(x.v<0?'−':'+')+Math.abs(x.v).toFixed(3)}${x.t===real?' played':''}</span></button>`).join('');
- const copy=chipMap(d,pick);
+ const copy=qubitMap(d,pick);
  $('where').innerHTML=sel.rule?`Move ${sel.t} ends the game, so no circuit was run for it.`:`Move ${sel.t} of this position ran in IBM job <b>${C.jobs[d.job]}</b>, finished ${C.finished[d.job]} UTC, together with ${C.boards[d.job]-1} other boards.`;
- $('what').textContent=sel.rule?'':source==='chip'?`These are the 1,024 bitstrings that came back for ${sel.t}.`:source==='swapped'?`These bitstrings are real too, but they belong to other boards of the same job.`:source==='coin'?'256 fair coin flips per qubit and circuit.':source==='no_cz'?'Exact probabilities of the same circuits with every CZ gate removed.':'Exact probabilities if all qubits are measured after every layer, so that nothing can interfere.';
+ $('what').textContent=sel.rule?'':source==='qpu'?`These are the 1,024 bitstrings that came back for ${sel.t}.`:source==='swapped'?`These bitstrings are real too, but they belong to other boards of the same job.`:source==='coin'?'256 fair coin flips per qubit and circuit.':source==='no_cz'?'Exact probabilities of the same circuits with every CZ gate removed.':'Exact probabilities if all qubits are measured after every layer, so that nothing can interfere.';
  $('hists').innerHTML=sel.rule?'':sel.h.map((n,e)=>{const c=net.c[e],ord=[...Array(64).keys()].sort((a,b)=>c[a]-c[b]),m=Math.max(...n),tot=n.reduce((a,b)=>a+b,0);return `<div><p><span><span class="dot" style="background:${HUE[e]}"></span>Circuit ${e+1}</span><span>average ${mean(n,c).toFixed(3).replace('-','−')}</span></p><svg viewBox="0 0 320 110">${ord.map((i,j)=>{const H=n[i]/m*92;return `<g data-t="${i.toString(2).padStart(6,'0')}: ${tot>1.5?n[i]+' shots':(100*n[i]).toFixed(1)+' %'}\nscore ${c[i].toFixed(2)}"><rect x="${j*5}" y="0" width="5" height="108" fill="transparent"/><rect x="${j*5+.5}" y="${106-H}" width="4" height="${H}" rx="1.5" fill="${HUE[e]}"/></g>`}).join('')}<path d="M0 107H320" stroke="var(--rule)" stroke-width="2"/></svg></div>`}).join('');
  $('prev').disabled=!step&&!game;$('next').disabled=step===D.length-1&&game===C.moves.length-1}
 const go=n=>{pick=null;step+=n;if(step<0){game--;step=steps(game).length-1}else if(step>=steps(game).length){if(game===C.moves.length-1){step--;stop()}else{game++;step=0}}$('which').value=game;show()};
 const stop=()=>{clearInterval(timer);timer=null;$('auto').textContent='Play through'};
 $('prev').onclick=()=>{stop();go(-1)};$('next').onclick=()=>{stop();go(1)};$('auto').onclick=()=>{if(timer)stop();else{$('auto').textContent='Stop';timer=setInterval(()=>go(1),1400)}};
-$('which').innerHTML=C.moves.map((m,i)=>`<option value="${i}">Game ${i+1}: the chip ${C.points[i]?'won':'lost'} in ${m.split(' ').length} moves</option>`).join('');$('which').onchange=e=>{stop();game=+e.target.value;step=0;pick=null;show()};
+$('which').innerHTML=C.moves.map((m,i)=>`<option value="${i}">Game ${i+1}: the QPU ${C.points[i]?'won':'lost'} in ${m.split(' ').length} moves</option>`).join('');$('which').onchange=e=>{stop();game=+e.target.value;step=0;pick=null;show()};
 const seg=()=>$('source').innerHTML=SOURCE.map(([v,t])=>`<button data-v="${v}" aria-pressed="${v===source}">${t}</button>`).join('');seg();
 $('source').onclick=e=>{const b=e.target.closest('button');if(!b)return;source=b.dataset.v;pick=null;seg();show();$('source').querySelector(`[data-v="${source}"]`).focus()};
 $('moves').onclick=e=>{const b=e.target.closest('button');if(b){pick=+b.dataset.k;show();$('moves').querySelector(`[data-k="${pick}"]`).focus()}};
-const G={chip:C.games['trained circuit'],no_cz:C.games['CZ gates removed'],walk:C.games['measured after every layer'],coin:C.games['coin flips for bits']},NAME={chip:'Nothing removed',no_cz:'CZ gates removed',walk:'Measured after every layer',swapped:'Bits of another board',coin:'Coin flips for bits'};
+const G={qpu:C.games['trained circuit'],no_cz:C.games['CZ gates removed'],walk:C.games['measured after every layer'],coin:C.games['coin flips for bits']},NAME={qpu:'Nothing removed',no_cz:'CZ gates removed',walk:'Measured after every layer',swapped:'Bits of another board',coin:'Coin flips for bits'};
 const bar=x=>x==null?'<span class="soft">not played</span>':`<span class="cell"><span class="track"><i style="width:${100*x}%"></i></span><span>${Math.round(100*x-.01)} %</span></span>`;
-$('parts').innerHTML='<span class="soft head0"></span><span class="soft">Finds the same best move</span><span class="soft">Score in games</span>'+['chip','no_cz','walk','coin','swapped'].map(k=>`<span class="name">${NAME[k]}</span>${bar(C.same[k])}${bar(G[k])}`).join('');
+$('parts').innerHTML='<span class="soft head0"></span><span class="soft">Finds the same best move</span><span class="soft">Score in games</span>'+['qpu','no_cz','walk','coin','swapped'].map(k=>`<span class="name">${NAME[k]}</span>${bar(C.same[k])}${bar(G[k])}`).join('');
 $('n').textContent=C.by_circuit;$('rules').textContent=C.decisions.length-C.by_circuit;$('all').textContent=C.decisions.length;
 const tip=document.createElement('div');tip.className='tip';tip.hidden=true;document.body.append(tip);
 document.addEventListener('pointermove',e=>{const g=e.target.closest?.('[data-t]');tip.hidden=!g;if(g){tip.textContent=g.dataset.t;tip.style.left=Math.min(e.clientX+14,innerWidth-tip.offsetWidth-8)+'px';tip.style.top=Math.max(8,e.clientY-tip.offsetHeight-12)+'px'}});

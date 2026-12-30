@@ -250,12 +250,12 @@ class Fairy:
 
 def fairy(a):
     """An opponent we did not write: Fairy-Stockfish at beginner levels, 1000 nodes a move. The same players before, during and
-    after training, with chip noise, and looking two plies ahead. The engine draws its mistakes from the clock, so scores vary."""
+    after training, with QPU noise, and looking two plies ahead. The engine draws its mistakes from the clock, so scores vary."""
     marks, out = list(checkpoints().items()), []
     exact = lambda i, who=100: (marks[i][0], who, circuit_player(Net.load(marks[i][1]), who=who)[1])
     players = {"random mover": (0, *rival("random")), "search 2": (0, *rival("search 2")), "untrained": exact(0), "early": exact(1), "half-way": exact(len(marks) // 2), "trained": exact(-1),
                "trained, Heron noise": (marks[-1][0], *circuit_player(Net.load(marks[-1][1]), 1, 256)), "trained, two plies": exact(-1, 200)}
-    if a.tag:                                       # the circuits that learned on a chip, on its simulation and on coin flips
+    if a.tag:                                       # the circuits that learned on a QPU, on its simulation and on coin flips
         one = Net.load(marks[0][1]).member(0)
         players = {"before": (0, *circuit_player(one))}
         for f in sorted((ROOT / "results").glob("shogi_hw_learned_*.npz")):
@@ -361,7 +361,7 @@ def stream(a):
 
 
 def device(a):
-    """Learning on the (simulated) chip: one job per update, measured gradients, within the yearly allowance."""
+    """Learning on the (simulated) QPU: one job per update, measured gradients, within the yearly allowance."""
     import tempfile
     from quantumshogi.learn import Trainer
     marks = checkpoints()

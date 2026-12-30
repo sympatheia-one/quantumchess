@@ -1,4 +1,4 @@
-"""The complete rules of minishogi as one reversible circuit that fits a 156-qubit chip in width.
+"""The complete rules of minishogi as one reversible circuit that fits a 156-qubit QPU in width.
 
     U |move>|position>|0..0>|y>  =  |move>|position>|0..0>|y XOR legal>
 

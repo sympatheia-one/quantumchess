@@ -3,7 +3,7 @@
 Two games, played by measuring small quantum circuits.
 
 - **Minishogi** (`quantumshogi`, 5 × 5 board): the player reads the whole board, taught itself from random angles, can go on
-  learning on the chip, and plays you. Start here. Paper: [`paper/minishogi.pdf`](paper/minishogi.pdf)
+  learning on the QPU, and plays you. Start here. Paper: [`paper/minishogi.pdf`](paper/minishogi.pdf)
 - **Chess** (`quantumchess`): the move is chosen by interference, and you can turn the noise up and watch the game fall apart.
   Paper: [`paper/paper.pdf`](paper/paper.pdf)
 
@@ -68,7 +68,7 @@ quantumshogi play runs/g2.json --weights mine.npz                           # pl
 python scripts/shogi_train.py prime                 # the shipped weights; about an hour on four cores
 python scripts/shogi_train.py arm "tanh layer"      # one control run; see --help for the others
 python scripts/shogi_studies.py ladder              # and noise, shots, mates, replies, fairy, stream, device, openings, rules, magic
-python scripts/shogi_hardware.py values             # chip experiments, on the simulator; --device ibm:NAME --confirm uses QPU time
+python scripts/shogi_hardware.py values             # QPU experiments, on the simulator; --device ibm:NAME --confirm uses QPU time
 python scripts/shogi_paper.py                       # figures and numbers of the paper
 python scripts/shogi_page.py                        # weights for the browser, checked against the Python
 ```
