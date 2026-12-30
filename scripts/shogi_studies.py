@@ -150,8 +150,8 @@ def keeps_win(q, plies):
     return all(forced_win(sp.step(q, *reply[j]), plies - 2) for j in range(n))
 
 
-def mates(a):
-    """Forced mates in three half-moves. A one-ply player can only find them if the circuit has learned to foresee them."""
+def mate_positions(a):
+    """Positions with a forced mate in three half-moves and none in one: (position, mating moves, number of legal moves)."""
     rng, found, looked = random.Random(5), [], 0
     out = np.empty((256, 3), np.int64)
     t = time.time()
@@ -177,6 +177,13 @@ def mates(a):
                 i, _ = sp.pick(s, keys, checks, 0, out.copy(), n, who, *args, r)
             s = sp.step(s, *out[i])
     print(len(found), "positions out of", looked, round(time.time() - t), "s", flush=True)
+    return found, looked
+
+
+def mates(a):
+    """Forced mates in three half-moves. A one-ply player can only find them if the circuit has learned to foresee them."""
+    found, looked = mate_positions(a)
+    out = np.empty((256, 3), np.int64)
     players = {f"round {i}": circuit_player(Net.load(p)) for i, p in enumerate(checkpoints().values())}
     players |= {name: rival(name) for name in RIVALS}
     hit = {}
@@ -212,6 +219,29 @@ def mates(a):
             hit[name] |= dict(value_mate=float(np.mean(mating)), value_chosen=float(np.mean(chosen)))
         print(name, {k: round(v, 3) for k, v in hit[name].items()}, flush=True)
     return dict(source=a.source, positions=len(found), looked=looked, chance=float(np.mean([len(g) / n for _, g, n in found])), players=hit)
+
+
+def foresight(a):
+    """Do the circuits see a forced mate coming? In every position we compare each mating move with each other move: how often does
+    the mating move get the higher value? 0.5 is chance. Most mating moves give check, so we also compare checks with checks only."""
+    found, _ = mate_positions(a)
+    out, r, boards = np.empty((256, 3), np.int64), sp.seeds(0, 1)[0], []
+    for s, good, n in found:
+        n = sp.legal(s, out)
+        after = np.array([sp.step(s, *m) for m in out[:n]])
+        boards.append((after, np.array([tuple(m) in good for m in out[:n]]), np.array([bool(sp.in_check(b)) for b in after])))
+    result = []
+    for seen, path in checkpoints().items():
+        rest, wins = circuit_player(Net.load(path))[1], dict(all=[], checks=[])
+        for after, good, check in boards:
+            v = -sp.evaluate(after, *rest, r)
+            for name, w in (("all", np.ones(len(v), bool)), ("checks", check)):
+                x, y = v[good & w], v[~good & w]
+                if len(x) and len(y):
+                    wins[name].append(float(((x[:, None] > y).mean() + (x[:, None] >= y).mean()) / 2))
+        result.append(dict(positions=seen, **{k: dict(score=float(np.mean(v)), ci=float(1.96 * np.std(v) / len(v) ** .5), number=len(v)) for k, v in wins.items()}))
+        print(result[-1], flush=True)
+    return dict(snapshots=result, checking=float(np.mean([check[good].mean() for _, good, check in boards])), checking_others=float(np.mean([check[~good].mean() for _, good, check in boards])))
 
 
 def replies(a):
@@ -464,7 +494,7 @@ def openings(a):
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("part", choices=["ladder", "noise", "shots", "mates", "replies", "fairy", "stream", "device", "openings", "rules", "magic", "worth"])
+    ap.add_argument("part", choices=["ladder", "noise", "shots", "mates", "foresight", "replies", "fairy", "stream", "device", "openings", "rules", "magic", "worth"])
     ap.add_argument("--games", type=int, default=200)
     ap.add_argument("--positions", type=int, default=300)
     ap.add_argument("--seconds", type=float, default=300)

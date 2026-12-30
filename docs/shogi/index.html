@@ -54,7 +54,7 @@ summary{cursor:pointer;min-height:44px;padding-top:10px}
 <p class="soft">Each bar is one of the 64 bitstrings, ordered by its learned score from −1 (the side to move is losing) to 1. The value of the board is the average score over all shots.</p></section>
 
 <section id="learn"><h2>What self-play taught it</h2>
-<p>It starts from random angles and knows only the rules. All players look one move ahead here except the two searches. Score is the share of points in noise-free games: 1 for a win, ½ for a game cut off after 150 moves.</p>
+<p>It starts from random angles. The rules tell it which moves are legal, which give mate, and which pieces are attacked and defended; nobody tells it what a piece is worth. All players look one move ahead here except the two searches. Score is the share of points in noise-free games: 1 for a win, ½ for a game cut off after 150 moves.</p>
 <div class="key" id="key"></div><svg id="curve" height="330" role="img" aria-label="Score by training"></svg>
 <details><summary>Numbers</summary><div class="scroll"><table id="table"></table></div></details></section>
 

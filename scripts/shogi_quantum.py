@@ -97,6 +97,7 @@ def training():
         m, e, s = m.ravel(), e.ravel(), s.ravel()
         return dict(number=len(m), rms=float(np.sqrt(np.mean(m ** 2))), exact_rms=float(np.sqrt(np.mean(e ** 2))), shot_noise=float(np.sqrt(np.mean(s ** 2))),
                     correlation=float(np.corrcoef(m, e)[0, 1]), slope=float(np.polyfit(e, m, 1)[0]), beyond_five_sigma=float((abs(m) > 5 * s).mean()))
+    np.savez_compressed(ROOT / "results/shogi_quantum_rz.npz", measured=slope[:, kinds["RZ"]].astype(np.float32), exact=exact[:, kinds["RZ"]].astype(np.float32))
     out = {k: summary(slope[:, w], exact[:, w], noise[:, w]) for k, w in kinds.items()}
     far = abs(np.arange(42)[:, None] % 6 - np.arange(6))                    # distance from the turned qubit to the qubit we look at
     out["other qubits"] = {str(d): summary(cross[:, far == d], cross_exact[:, far == d], cross_noise[:, far == d]) for d in range(1, 4)}

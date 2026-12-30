@@ -323,12 +323,14 @@ def learning_figure():
     players = [f"round {i}" for i in range(n)]
     at = [mat["players"][p] for p in players]
     y, w = [r["found"] for r in at], [r["won"] for r in at]
-    bx.errorbar(range(n), w, [r["won_ci"] for r in at], marker="o", color=BLUE, elinewidth=1)
-    bx.errorbar(range(n), y, [r["ci"] for r in at], marker="o", color=ORANGE, elinewidth=1)
-    bx.text(n - 1.1, w[-1] - 0.1, "game won", ha="right", va="top", color=INK)
-    bx.text(n - 1.9, y[-2] - 0.12, "mates at once", ha="right", va="top", color=INK)
+    fore = load("foresight")["snapshots"]
+    for key, colour, label in (("all", BLUE, "than another move"), ("checks", ORANGE, "check than another check")):
+        bx.errorbar(range(n), [r[key]["score"] for r in fore], [r[key]["ci"] for r in fore], marker="o", color=colour, elinewidth=1, label=label)
+    bx.axhline(.5, color=SOFT, lw=1, ls="--")
+    bx.text(n - 1, .485, "chance", ha="right", va="top", color=SOFT, fontsize=7.5)
+    bx.legend(loc="lower right", bbox_to_anchor=(1.02, .04), fontsize=7.5)
     bx.set_xticks(range(n), [short(x) for x in lad["positions"]])
-    bx.set(title="From a forced mate in three plies", xlabel="self-play positions seen", ylim=(0, 1.04))
+    bx.set(title="Mating move valued higher", xlabel="self-play positions seen", ylim=(0, 1.04))
     bx.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, 0))
     save(fig, "shogi_learning")
     first, last = log[0], log[-1]
@@ -352,8 +354,8 @@ def arms_figure():
     for r in rows:
         arms.setdefault(r["arm"], []).append(r["log"])
     final = lambda a, k="search 2": np.array([log[-1][k] for log in arms[a]])
-    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 3.1), gridspec_kw=dict(wspace=0.62))
-    shown = [("circuit", BLUE, "circuit"), ("tanh layer", ORANGE, "tanh layer"), ("coin labels", AQUA, "random labels")]
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 3.1), gridspec_kw=dict(wspace=0.75))
+    shown = [("circuit", BLUE, "circuit"), ("dephased", ORANGE, "without coherence"), ("coin labels", AQUA, "random labels")]
     for name, colour, label in shown:
         x = [m["positions"] for m in arms[name][0]]
         y = np.array([[m["search 2"] for m in log] for log in arms[name]])
@@ -362,8 +364,8 @@ def arms_figure():
     ax.set_xticks(range(len(x)), [short(v) for v in x])
     ax.set(title="Score against the two-ply search", xlabel="self-play positions seen", ylim=(0, 1))
     ax.legend(loc="upper left")
-    names = ["ensemble 4", "ensemble 2", "circuit", "no CZ", "tanh layer", "linear", "8 qubits", "4 qubits", "2 qubits", "1 layer", "coin device", "coin labels"]
-    labels = {"circuit": "circuit (6 qubits, 3 layers)", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "random bits", "coin labels": "random labels"}
+    names = ["ensemble 4", "ensemble 2", "circuit", "no CZ", "dephased", "tanh layer", "linear", "8 qubits", "4 qubits", "2 qubits", "1 layer", "coin device", "coin labels"]
+    labels = {"circuit": "circuit (6 qubits, 3 layers)", "dephased": "without coherence", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "random bits", "coin labels": "random labels"}
     if DRAFT:
         names = [n for n in names if n in arms]
         macro("draftArms", ", ".join(f"{len(v)} for {k}" for k, v in arms.items()))
@@ -471,6 +473,47 @@ def relearn_figure():
     assert end(real) > max(map(end, coins)) + .2 and min(map(end, sims)) > max(map(end, coins)) + .1
 
 
+def quantum_figure():
+    """Two things a machine without quantum mechanics could not have done: slopes by RZ angles, and entanglement."""
+    q, z, w = load("quantum_bits"), np.load(R / "shogi_quantum_rz.npz"), load("witness_ibm_kingston")
+    fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 2.9), gridspec_kw=dict(wspace=0.3))
+    x, y, lim = z["exact"].ravel(), z["measured"].ravel(), .27
+    ax.plot([-lim, lim], [-lim, lim], color=SOFT, lw=1, ls="--")
+    ax.axhline(0, color=ORANGE, lw=1.6)
+    ax.plot(x, y, "o", ms=1.6, color=BLUE, alpha=.25, mew=0, rasterized=True)
+    ax.text(.03, .97, "dashed: the full circuit", transform=ax.transAxes, va="top", color=SOFT, fontsize=7.5)
+    ax.text(-lim * .97, .012, "without coherence: 0", ha="left", va="bottom", color=INK, fontsize=7.5, bbox=dict(fc="white", ec="none", pad=1, alpha=.85))
+    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="slope in theory", ylabel="slope measured on the QPU", title="Slopes by the $R_Z$ angles")
+    order = np.argsort(w["theory"])
+    k = np.arange(len(order))
+    bx.axhline(0, color=INK, lw=1)
+    bx.plot(k, np.array(w["theory"])[order], color=SOFT, lw=1.2, ls="--", label="theory, full circuit")
+    for key, colour, label in (("intact", BLUE, "ibm_kingston"), ("without CZ", ORANGE, "ibm_kingston, no CZ")):
+        bx.errorbar(k, np.array(w[key]["mean"])[order], np.array(w[key]["error"])[order], fmt="o", ms=2.6, color=colour, elinewidth=.8, label=label)
+    bx.set(xlabel="game circuits, sorted by theory", ylabel="mean of the witness", title="Below zero means entangled", ylim=(-.5, 1.05), xticks=[])
+    bx.legend(loc="upper left", fontsize=7, ncol=1)
+    save(fig, "shogi_quantum")
+    g, t, sl = q["games"], q["training"]["all"], q["training"]["slopes"]
+    n = load(f"hw_learn_ibm_kingston_{LEARN}")["circuits"]
+    assert len(w["theory"]) - w["intact"]["below_zero"] == 1
+    assert t["dephased"]["loses"] == t["no CZ"]["loses"] == 1 and w["without CZ"]["beyond"] == 0
+    macro("qAll", f"{n:,}".replace(",", "{,}")), macro("qGameDephased", f"{100 * g['dephased']['loses']:.1f}\\%"), macro("qGameNoCz", f"{100 * g['no CZ']['loses']:.1f}\\%")
+    for tag, d in (("Game", g), ("Train", t)):
+        for name, key in (("Full", "circuit"), ("NoCz", "no CZ"), ("Dephased", "dephased")):
+            macro(f"qBits{tag}{name}", f"{d[key]['bits_per_shot']:.2f}")
+    macro("qRzRms", f"{sl['RZ']['rms']:.3f}"), macro("qRzNoise", f"{sl['RZ']['shot_noise']:.3f}"), macro("qRzCorr", f"{sl['RZ']['correlation']:.2f}"), macro("qRzNumber", f"{sl['RZ']['number']:,}".replace(",", "{,}"))
+    macro("qNextRms", f"{sl['other qubits']['1']['rms']:.2f}"), macro("qNextNoise", f"{sl['other qubits']['1']['shot_noise']:.2f}"), macro("qNextCorr", f"{sl['other qubits']['1']['correlation']:.2f}")
+    macro("witN", len(w["theory"])), macro("witPass", w["intact"]["beyond"]), macro("witMean", f"{np.mean(w['intact']['mean']):.2f}"), macro("witTheory", f"{np.mean(w['theory']):.2f}")
+    macro("witError", f"{np.mean(w['intact']['error']):.3f}"), macro("witControl", f"{np.mean(w['without CZ']['mean']):.2f}"), macro("witSeconds", round(w["seconds"])), macro("witWrong", len(w["theory"]) - w["intact"]["below_zero"])
+    macro("witJob", r"\texttt{" + w["job"] + "}")
+    f = load("foresight")["snapshots"]
+    best = max(f, key=lambda x: x["checks"]["score"])
+    assert abs(f[0]["all"]["score"] - .5) < f[0]["all"]["ci"] and f[-1]["checks"]["score"] - f[-1]["checks"]["ci"] > .7
+    for tag, x in (("Start", f[0]), ("Peak", best), ("End", f[-1])):
+        macro("fore" + tag, pct(x["all"]["score"])), macro("foreCheck" + tag, pct(x["checks"]["score"]))
+    macro("mateSearchWon", pct(load("mates")["players"]["search 2"]["won"]))
+
+
 def hardware_figure():
     """The real QPU next to a simulation with the error rates of that QPU on that day."""
     chips = [c for c in ("ibm_kingston", "ibm_fez") if (R / f"shogi_hw_values_{c}.json").exists()]
@@ -547,6 +590,8 @@ def hardware_figure():
         copies = runs[0]["layout"][0][0][1] if "layout" in runs[0] else d["copies"]
         jobs.append(f"{label} & \\texttt{{{runs[0]['device'].split(':')[1].split('+')[0]}}} & {n} & {copies} & {circuits:,} & {sec:.0f}\\\\\n".replace("_", "\\_"))
         total += sec
+    w = load("witness_ibm_kingston")
+    jobs.append(f"Entanglement & \\texttt{{ibm\\_kingston}} & 1 & 20, 5 & {2 * 9 * len(w['theory']):,} & {w['seconds']:.0f}\\\\\n")
     macro("hwMinutes", f"{total / 60:.0f}"), macro("devSim", pct(load("device_main")["log"][-1]["greedy"]["score"]))
     (ROOT / "paper/shogi_jobs.tex").write_text("".join(jobs))
     cal = [("Heron r3, Pittsburgh snapshot", calibration("FakePittsburgh"))]
@@ -619,8 +664,8 @@ def sentences():
     macro("fairySentence", f"At full strength the engine wins most games, and the trained circuit still takes {MACROS['engineTopAfter']} of the points.")
     macro("trainMinutes", 35)
     M = MACROS
-    macro("hwValuesSentence", f"With {M['hwShots']} shots per circuit the measured values follow the exact ones with correlation {M['hwRealCorr']} and slope {M['hwRealSlope']}. The typical error is {M['hwRealRms']}. Shot noise explains {M['hwRealShotNoise']} of it; "
-          f"the rest is the machine. The simulator predicts {M['hwSimRms']}, so the real QPU is somewhat worse than its calibration suggests. With every CZ replaced by five the slope drops to {M['hwRealSlopeFive']}, simulated {M['hwSimSlopeFive']}.")
+    macro("hwValuesSentence", f"With {M['hwShots']} shots per circuit the measured values follow the exact ones with correlation {M['hwRealCorr']} and slope {M['hwRealSlope']}. The typical error is {M['hwRealRms']}. Shot noise alone would give {M['hwRealShotNoise']}; "
+          f"the machine adds the rest. The simulator predicts {M['hwSimRms']}, so the real QPU is somewhat worse than its calibration suggests. With every CZ replaced by five the slope drops to {M['hwRealSlopeFive']}, simulated {M['hwSimSlopeFive']}.")
     macro("hwGamesSentence", f"It scored {M['hwRealScore']} $\\pm$ {M['hwRealScoreCi']}, and the simulated player {M['hwSimScore']} $\\pm$ {M['hwSimScoreCi']}. In {M['hwRealSame']} of {M['hwDecisions']} decisions the QPU chose the same move as exact arithmetic, and where it did not, it gave away little.")
     if MACROS["hwDuel"] == PENDING:
         macro("hwLearnSentence", PENDING)
@@ -642,15 +687,17 @@ def sentences():
     say = lambda a: (pct(np.mean(arms[a])) + (f" ({', '.join(f'{100 * v:.0f}' for v in arms[a])})" if len(arms[a]) > 1 else "")) if a in arms else PENDING
     assert min(arms["linear"] + arms["tanh layer"]) > max(arms["circuit"]) and min(arms["1 layer"]) > max(arms["circuit"])
     assert min(arms["no CZ"]) < max(arms["circuit"]) and all(min(arms[a]) < max(arms["circuit"]) for a in ("2 qubits", "4 qubits", "8 qubits", "ensemble 2", "ensemble 4"))
-    macro("entangleSentence", f"The circuit scores {say('circuit')}; the numbers in brackets are the single runs. Without CZ gates it scores {say('no CZ')}, a difference that three runs cannot tell from chance. A classical network, with one tanh layer in place of the circuit and the same table, scores {say('tanh layer')}, "
-          f"and a purely linear function of the table {say('linear')}. Every classical run ends ahead of every run of the circuit. So the skill is in the table and in the self-play, and the circuit is the slower learner.")
+    assert min(arms["dephased"]) > max(arms["circuit"])
+    macro("entangleSentence", f"The circuit scores {say('circuit')}; the numbers in brackets are the single runs. Without CZ gates it scores {say('no CZ')}, a difference that three runs cannot tell from chance. Without coherence, when each qubit is only a classical bit flipped with learned odds, it scores {say('dephased')}. "
+          f"A small neural network, with one tanh layer in place of the circuit and the same table, scores {say('tanh layer')}, and a linear function of the table {say('linear')}. Every run of these three classical models ends ahead of every run of the circuit. The skill is in the table and in the self-play.")
     macro("sizeSentence", f"Two qubits score {say('2 qubits')}, four {say('4 qubits')} and eight {say('8 qubits')}, all within the spread of the runs. One layer instead of three scores {say('1 layer')}, better than any run with three. Bigger circuits do not play better here.")
     macro("ensembleSentence", f"Two circuits that vote score {say('ensemble 2')} and four score {say('ensemble 4')}, no clear gain over one at this length of training.")
-    macro("draftNote", r"\par\smallskip{\small\color{red}Draft of 30 December 2026. Results marked \pending{} are still being measured.}" if DRAFT else "")
+    if DRAFT:
+        macro("pending", r"\textcolor{red}{[pending]}")
 
 
 if __name__ == "__main__":
-    overview_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
+    overview_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), quantum_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))

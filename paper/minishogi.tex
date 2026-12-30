@@ -6,19 +6,19 @@
 \newtheorem{theorem}{Theorem}\newtheorem{proposition}[theorem]{Proposition}
 \newtheorem{lemma}[theorem]{Lemma}\newtheorem{corollary}[theorem]{Corollary}
 \newcommand{\ket}[1]{|#1\rangle}\newcommand{\bra}[1]{\langle#1|}\newcommand{\E}{\mathbb{E}}
-\newcommand{\pending}{\textcolor{red}{[pending]}}
 \graphicspath{{figures/}}
 \renewcommand{\topfraction}{.9}\renewcommand{\textfraction}{.08}\renewcommand{\floatpagefraction}{.8}\setcounter{topnumber}{2}\input{shogi_numbers}
 \makeatletter\newcommand{\rows}[1]{\@@input #1 }\makeatother
 \title{How to teach minishogi\\to a noisy quantum computer}
 \author{Stefan Grossmann}\date{December 2026}
-\begin{document}\maketitle\draftNote{}
+\begin{document}\maketitle
 \begin{abstract}\noindent
-Minishogi is sh\=ogi, or Japanese chess, on a $5\times5$ board: a real game, yet small enough for a 156-qubit QPU. We give a reversible circuit for its complete rules with \orQubits{} qubits, and a player that judges every legal move by running a circuit of six qubits. Each of the twelve pieces turns the qubits by learned angles, the angles add up,
-and the average score of the measured bitstrings is the value of the board. All the player knows is a table of angles and scores, kept in a file on a laptop. It starts from random numbers, is given only the rules, and improves by playing itself.
-Over \nPositions{} positions of simulated play its rating rises by \eloGain{} Elo, and its score against a two-ply material search from \sTwoStart{} to \sTwoEnd. It wins \wonEnd{} of the games in which it has a forced mate in three plies, up from \wonStart, although it looks only one move ahead. Simulated Heron noise costs it little.
-On a real 156-qubit Heron processor it picks the same move as exact arithmetic in \hwRealSame{} of \hwDecisions{} decisions and wins \chipEngineWins{} of \chipEngineGames{} games against the engine Fairy-Stockfish at level 0, the middle of its scale from $-20$ to 20. A second circuit starts from random angles and learns from \hwUpdates{} jobs on the QPU. Its score against a greedy player rises from \hwBeforeGreedy{} to \hwAfterGreedy; with random bits in place of the QPU it does not rise (\hwCoinGreedy).
-Two small classical models with the same table learn faster than the circuit, and six qubits are easy to simulate, so none of this is a speed-up. You can play against it.
+Minishogi is sh\=ogi, or Japanese chess, on a $5\times5$ board. We teach it to a circuit of six qubits, and we let a 156-qubit IBM Heron processor play it and learn it. For every legal move a laptop adds up learned angles, one row of a table for each piece on the resulting board. The QPU runs the circuit with these angles, and the average score of the measured bitstrings is the value of the move.
+The table starts from random numbers and is trained by self-play; nothing tells the player what a piece is worth. In simulation, \nPositions{} positions of self-play raise its score against a two-ply material search from \sTwoStart{} to \sTwoEnd. On the QPU the trained player chooses the same move as the noiseless circuit in \hwRealSame{} of \hwDecisions{} decisions, and it wins \chipEngineWins{} of \chipEngineGames{} games against the engine Fairy-Stockfish at level 0, on a scale from $-20$ to 20.
+A second circuit learned on the QPU itself, in \hwUpdates{} jobs. Its score against a greedy player rose from \hwBeforeGreedy{} to \hwAfterGreedy; with random bits in place of the QPU it ends at \hwCoinGreedy.
+
+Is any of this quantum? Yes. All \qAll{} circuits of the training are described better by the full circuit than by the same circuit without coherence, and an entanglement witness is negative by more than five standard deviations in \witPass{} of \witN{} game circuits. Does it help? No. The same model without coherence, trained from scratch, does better (\armDephasedMean{} against \armCircuitMean, three runs each), as do two small classical models, and six qubits are easy to simulate.
+We also give a reversible circuit for the complete rules on \orQubits{} qubits, with a proof. It fits the QPU in width and is far too deep to run on it.
 \end{abstract}
 
 \section*{Preface}
@@ -41,14 +41,14 @@ Our thanks go to IBM Quantum for free access to its machines, and to the Qiskit 
 \noindent The pawn is the weakest piece on the board, and yet there is no attack and no defence without it. This paper, too, is built from small pieces: circuits of six qubits, and thousands of tiny rotations, one for each thing the player has learned. None of them amounts to much alone. Together they play sh\=ogi.
 
 \section{Introduction}
-Board games are a good place to test a learning machine. The rules are exact, the score is not a matter of opinion, and a random mover shows at once what no understanding looks like. For a quantum computer of today the difficulty is size: a position has to fit on the QPU, all of it, and not just a few numbers computed from it by hand. So we looked for a game that is
-small enough to do properly and still worth playing.
+Board games are a good place to test a learning machine. The rules are exact, the score is not a matter of opinion, and a random mover sets the zero of the scale. For a quantum computer of today the difficulty is size. We wanted every piece on the board to act on the qubits, and the complete rules to fit on the QPU, so we looked for a game that is small enough for both and still worth playing.
 
-Minishogi is played on 25 squares. Each side has a king, a gold, a silver, a bishop, a rook and a pawn. Captured pieces change sides and can be dropped back on the board, so the game never runs dry:
-there are always exactly twelve pieces. About $2.4\times10^{18}$ positions can be reached~\cite{ishii}, and we know of no complete solution. It is a real game with a real following, and a beginner can learn it in ten minutes.
+Minishogi is played on 25 squares. Each side has a king, a gold, a silver, a bishop, a rook and a pawn. Captured pieces change sides and can be dropped back on the board, so there are always exactly twelve pieces. About $2.4\times10^{18}$ positions can be reached~\cite{ishii}, and we know of no complete solution. People play it in earnest, and a beginner can learn it in ten minutes.
 
-We ask three questions. Can a quantum circuit read the whole board, not a summary of it? Can it learn the game with nobody telling it what a rook is worth? And can the learning go on inside the 180 minutes of processor time per
-year that a small user gets on an IBM machine, where every job waits in a queue? Figure~\ref{fig:overview} shows how the player works. Table~\ref{tab:why} lists what we claim, and what would have shown us wrong. Table~\ref{tab:proof} says which statements are proved and which are measured. Section~\ref{sec:quantum} returns to the three questions.
+We ask four questions. Can a circuit of six qubits judge a position from all of its pieces? Can it learn the game if nobody tells it what a rook is worth? Can it learn on a real QPU, within the 180 minutes of processor time per year that a small user gets? And if all this works, is it quantum mechanics that does it? The first three answers are yes. The fourth has two parts, and Section~\ref{sec:evidence} takes them one at a time:
+the circuits it plays with do show coherence and entanglement on the QPU, and the player learns no worse without them.
+
+Figure~\ref{fig:overview} shows how a move is made. Table~\ref{tab:why} lists our claims with what would have refuted them, and one hypothesis that was refuted. Table~\ref{tab:proof} separates what is proved from what is measured. Section~\ref{sec:quantum} answers the objections we expect.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_overview}
 \caption{One move, from left to right. The rules, the tables and the averages are ordinary computing. The QPU runs one circuit per legal move (four, in the ensemble we play with) and returns bitstrings. It keeps nothing between shots; what has been learned is in the tables.}\label{fig:overview}\end{figure}
@@ -58,19 +58,24 @@ year that a small user gets on an IBM machine, where every job waits in a queue?
 Claim & What would have refuted it & What happened\\\midrule
 The complete rules fit in \orQubits{} qubits & one wrong answer in \orAnswers{} million, or a work qubit left dirty & none (Thm.~\ref{thm:oracle})\\\addlinespace
 Strength comes from learning & an untrained circuit, random labels or random bits do as well & \armCircuitMean{} against search after 640{,}000 positions; untrained \armUntrainedTwo, random labels \armCoinLabelsTwo, random bits \armCoinDeviceTwo{} (Fig.~\ref{fig:arms})\\\addlinespace
-Training stores lookahead & a player that looks one move ahead lets forced wins slip after training as before & forced mates in three converted to wins: \wonStart{} before, \wonEnd{} after (Thm.~\ref{thm:ahead})\\\addlinespace
-Play survives Heron noise & the score collapses at noise $\times1$ & \noiseOne{} against search; without noise \exactPool{} over all our matches (Fig.~\ref{fig:noise})\\\addlinespace
-Training on the QPU fits the allowance & no gain after 180 minutes of processor time & \devStart{} $\to$ \devEnd{} against the greedy player; random bits \devCoinEnd{} (Fig.~\ref{fig:device})\\\addlinespace
-The simulation describes the real QPU & measured values uncorrelated with exact ones, or training on the QPU no better than on random bits & correlation \hwRealCorr, simulated \hwSimCorr; \hwBeforeGreedy{} $\to$ \hwAfterGreedy{} against the greedy player, random bits \hwCoinGreedy{} (Fig.~\ref{fig:relearn})\\\bottomrule
-\end{tabular}\caption{Claims and controls. Noise is simulated except in the last row. Scores are shares of the points: 1 for a win, $\tfrac12$ for a game cut off after 150 plies.}\label{tab:why}\end{table}
+Training teaches foresight & moves that force mate in three plies are ranked no higher than other moves & such a move beats a random other move with probability \foreStart{} before training, \forePeak{} at the best snapshot, \foreEnd{} at the end (Sec.~\ref{sec:learn})\\\addlinespace
+The player tolerates Heron noise & its score collapses at noise $\times1$ (simulated) & \noiseOne{} against search; without noise \exactPool{} over all our matches (Fig.~\ref{fig:noise})\\\addlinespace
+Training would fit the yearly allowance & no gain after 180 minutes of processor time (simulated) & \devStart{} $\to$ \devEnd{} against the greedy player; random bits \devCoinEnd{} (Fig.~\ref{fig:device})\\\addlinespace
+A real QPU can play & measured values unrelated to the exact ones & correlation \hwRealCorr; same move as the noiseless circuit in \hwRealSame{} of decisions (Table~\ref{tab:hw})\\\addlinespace
+A real QPU can learn & training on it does no better than training on random bits & \hwBeforeGreedy{} $\to$ \hwAfterGreedy{} against the greedy player; random bits \hwCoinGreedy{} (Fig.~\ref{fig:relearn})\\\addlinespace
+The QPU shows quantum effects at work & its bits are described as well without coherence, or no pair of qubits is entangled & full circuit wins in all \qAll{} training circuits; \witPass{} of \witN{} game circuits entangled at $5\sigma$ (Fig.~\ref{fig:quantum})\\\midrule
+\emph{Refuted:} the quantum effects help the player learn & a model without them learns as well & without coherence \armDephasedMean, full circuit \armCircuitMean{} (Fig.~\ref{fig:arms})\\\bottomrule
+\end{tabular}\caption{Claims and what could have refuted them. Scores are shares of the points: 1 for a win, $\tfrac12$ for a game cut off after 150 plies.}\label{tab:why}\end{table}
 
 \paragraph{Words we use.} A \emph{ply} is one move by one side. A \emph{shot} is one run of a circuit, from fresh qubits to the measurement; it returns one \emph{bitstring}, here six bits. The \emph{weights} are the numbers that learning changes: the table $W$ of angles and the table $c$ of scores. A \emph{snapshot} is a copy of the weights taken during training.
-\emph{Exact} means that a laptop computed the 64 amplitudes of the circuit, with no noise and no shots. \emph{Simulated} QPU means that errors at the rates of a real machine, and a finite number of shots, were added to that calculation. Only results marked \texttt{ibm\_kingston} or \texttt{ibm\_fez} come from a real QPU.
+\emph{Exact} means that a laptop computed the 64 amplitudes of the circuit, with no noise and no shots. A \emph{simulated} QPU means that errors at the rates of a real machine, and a finite number of shots, were added to that calculation. Only results marked \texttt{ibm\_kingston} or \texttt{ibm\_fez} come from a real QPU.
 
-\emph{Random bits} is our main control, and it involves no quantum computer at all. Wherever the program asks the QPU for bitstrings, a random number generator answers with six fair coin flips per shot. Everything else, the rules, the scores and the learning, runs as before. If this program played or learned as well as ours, the QPU would have contributed nothing.
-\emph{Random labels} is a second control. There the circuit is intact, but the training target of every position is $+1$ or $-1$ by a coin flip.
+A qubit is \emph{coherent} while its 0 part and its 1 part can still interfere, that is, add up or cancel. A qubit that has lost coherence is an ordinary random bit: it is 0 or 1, and we do not know which. \emph{Dephasing} is the process that destroys coherence and leaves the odds of 0 and 1 alone; measuring a qubit and forgetting the result does it. Two qubits are \emph{entangled} if their joint state is not a mixture of states that describe each of them separately.
 
-The opponents are a \emph{random mover}; a \emph{greedy} player that takes the most valuable piece it can; \emph{material searches} that look two or three plies ahead and count pieces; and Fairy-Stockfish, an engine written by others. Our circuit is never told what a piece is worth. The greedy player and the searches are. In return our player asks the rules whether a move gives mate; the searches find mates within their depth, and the greedy player and the random mover do not look for them.
+\emph{Random bits} is our main control, and it involves no quantum computer. Wherever the program asks the QPU for bitstrings, a random number generator answers with six fair coin flips per shot. Everything else, the rules, the scores and the learning, runs as before. If this program played or learned as well as ours, the QPU would have contributed nothing.
+\emph{Random labels} is a second control: the circuit is intact, but the training target of every position is $+1$ or $-1$ by a coin flip. \emph{Without coherence}, or \emph{dephased}, is the third: the same circuit with every qubit dephased after every layer.
+
+The opponents are a \emph{random mover}; a \emph{greedy} player that takes the most valuable piece it can; \emph{material searches} that look two or three plies ahead and count pieces; and Fairy-Stockfish, an engine written by others. The greedy player and the searches know what a piece is worth, because we told them; our circuit does not. Our player gets two other kinds of help from the rules. They tell it when a move gives mate at once, and which pieces are attacked and defended. The searches find mates within their depth; the greedy player and the random mover do not look for them.
 
 \begin{table}[h]\centering\small
 \begin{tabular}{p{4.1cm}p{5.6cm}p{5.1cm}}\toprule
@@ -81,6 +86,8 @@ Thm.~\ref{thm:sample}: error of sampled streams & proof of an upper bound; teste
 Thm.~\ref{thm:ahead}: training buys lookahead & proof, given the training error $\varepsilon$ & we do not know $\varepsilon$ for our player; if it is large, the theorem is empty\\\addlinespace
 Prop.~\ref{prop:noise}: noise and shots & proof, for channels that act gate by gate & crosstalk is not of this form, and the bound is loose\\\addlinespace
 Prop.~\ref{prop:grad}: unbiased gradients & proof, if shots are independent and noise ignores the angles & nothing about how fast learning goes\\\addlinespace
+Prop.~\ref{prop:deph}: what remains without coherence & proof & nothing about which of the two plays better\\\addlinespace
+Entanglement on the QPU & measured, with a witness fixed in advance & trusts the QPU's single-qubit rotations and readout\\\addlinespace
 Every score, rating and percentage & measured in games, with 95\% intervals & holds for these opponents and these runs\\\bottomrule
 \end{tabular}\caption{What is proved and what is measured. The proofs are written for a human reader and were not checked by a proof assistant. As a guard against slips, a test tries to break each statement numerically (\texttt{tests/test\_theorems.py}, \texttt{tests/test\_rules\_oracle.py}).}\label{tab:proof}\end{table}
 
@@ -90,17 +97,17 @@ sketching and prove exponential savings in memory for some learning tasks. Marki
 re-uploading; Chen et al.~\cite{chenqos} shrank the circuits further, and both find them too deep for present QPUs. Related separations for streams appeared this autumn~\cite{bouland,voronova}, and Ng et al.~\cite{ng} classify sequences online
 with a quantum memory. We borrow the mechanism, not the separation: our stream is a board with twelve entries, and our sketch is a table of angles.
 
-\emph{Circuits as learners.} Data re-uploading is due to P\'erez-Salinas et al.~\cite{perez}. Bowles et al.~\cite{bowles} benchmarked such models against classical ones and found that removing entanglement often costs nothing; when we train without it, we find the
+\emph{Circuits as learners.} Data re-uploading is due to P\'erez-Salinas et al.~\cite{perez}. Bowles et al.~\cite{bowles} benchmarked such models against classical ones and found that removing entanglement often costs nothing. When we train without it we find the
 same. Molteni et al.~\cite{molteni} trained Hamiltonian embeddings on Heron in October. Ensembles of small quantum learners were studied by Chen et al.~\cite{chenens}. Circuits as value functions go
 back at least to Skolik et al.~\cite{skolik}.
 
 \emph{Training by jobs.} Faryad and Alomairy~\cite{faryad} showed last month that a full parameter-shift stencil sent as one job beats one-at-a-time and SPSA schemes under per-job pricing, and measured the price on \texttt{ibm\_fez}. We use their pricing formula and
 add self-play to the same job.
 
-\emph{Self-play.} Boige et al.~\cite{boige} found in September that plain approximate value iteration, with one-move lookahead and no tree search, competes with AlphaZero-style training on several board games. That is good news for quantum devices, since one move of
+\emph{Self-play.} Boige et al.~\cite{boige} found in September that plain approximate value iteration, with one-move lookahead and no tree search, competes with AlphaZero-style training on several board games. This suits quantum devices, since one move of
 lookahead is one batch of circuits. We follow their recipe.
 
-The parts are therefore not ours; the assembly is what this paper documents. We did not come across an earlier quantum value function that learns a board game by self-play, or a reversible circuit for a shogi variant, but the search was not exhaustive and we claim no priority. The theorems below are short consequences of known facts, stated so that each step of the construction can be checked.
+None of the parts is ours. This paper documents the assembly and tests it. We did not come across an earlier quantum value function that learns a board game by self-play, or a reversible circuit for a shogi variant, but the search was not exhaustive and we claim no priority. The theorems below are short consequences of known facts, stated so that each step of the construction can be checked.
 
 \section{The rules fit}
 The rules circuit reads a position and a move and flips one qubit if the move is legal. A position takes 110 qubits: four per square, five for the address of the enemy king, and five that say which pieces we hold. The move takes 11. Two
@@ -117,8 +124,8 @@ The proof is in Appendix~\ref{app:oracle}. By linearity the circuit is then also
 As built, the circuit has \orGates{} gates. A proof about a circuit says nothing about typing errors in the program that builds it, so we also tested the program. We ran its gate list on all 2048 values of the move register, for \orPositions{} positions, \orDrops{} of them chosen because a mating pawn drop was available. All \orAnswers{} million answers agree with a plain program of the rules, and the
 work qubits returned to zero every time. The plain program in turn agrees with the library of Fairy-Stockfish~\cite{fairy}, which leaves mating pawn drops to its caller; those were the only differences. Repetition is a property of the game, not of the position, and stays with the arbiter.
 
-So the rules fit into the 156 qubits of a Heron QPU. They do not fit into its coherence time. With two extra ancillas a gate with $n$ controls takes $2n-3$ Toffolis~\cite{khattar}, which makes \orToffoli{} million Toffolis here. At today's error rates of a few in a thousand, a few hundred
-two-qubit gates use up a Heron QPU's fidelity. For now the laptop applies the rules and the QPU judges the positions.
+So the rules fit into the 156 qubits of a Heron QPU, but not into its coherence time. With two extra ancillas a gate with $n$ controls takes $2n-3$ Toffolis~\cite{khattar}, which makes \orToffoli{} million Toffolis here. At today's error rates of a few in a thousand, a few hundred
+two-qubit gates use up a Heron QPU's fidelity. We have therefore run this circuit only as a list of classical gates. In everything that follows the laptop applies the rules and the QPU judges the positions.
 
 \section{A board is a stream of rotations}\label{sec:stream}
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_circuit}
@@ -129,18 +136,18 @@ We always look at the board from the side to move. A piece is described by its s
 \begin{equation}
 \alpha_k(s)=\sum_{f\in s}W_{f,k}\,,\label{eq:angle}
 \end{equation}
-the sum over the thirteen active rows $f$. After measuring bitstring $b$ we look up its score $c_b\in[-1,1]$. The value of the board is $V(s)=\sum_b p_s(b)\,c_b$. The table $W$ and the scores $c$, \nParams{} numbers per circuit, are all there is to learn. We call them the weights. No row
-says that rooks are good.
+the sum over the thirteen active rows $f$. After measuring bitstring $b$ we look up its score $c_b\in[-1,1]$. The value of the board is $V(s)=\sum_b p_s(b)\,c_b$. The table $W$ and the scores $c$, \nParams{} numbers per circuit, are all there is to learn. We call them the weights.
+
+So every piece turns every qubit, and none is left out. This does not mean that the position is stored in the qubits. Six qubits return at most six bits per shot, and two positions with the same 42 angles are the same to the circuit. The board is read by the laptop, compressed to 42 numbers by the learned table, and judged by the circuit.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_weights}
 \caption{The weights after training, for the first of the four circuits. (a) The thirteen rows of $W$ that the board of Figure~\ref{fig:circuit} selects, one line per piece, and their sum: the 42 angles sent to the QPU. (b) The scores of the 64 bitstrings, sorted. (c) What the weights of all four circuits amount to: the gain in value when one piece moves from the opponent's hand to ours, averaged over \worthN{} positions, with 95\% intervals; dots show the same before training.}\label{fig:weights}\end{figure}
 
-\paragraph{Where the weights are.} The player of the next sections is an ensemble, a jury of four. Its four circuits have the same six-qubit wiring but their own weights: each started from other random numbers. They trained together, choosing every move of the self-play games by their average and learning towards the same targets, but each saw its own random selection of the positions. That keeps their mistakes from being identical. So one board gives four different sets of angles and four values, and the laptop averages the values. All its weights together are four tables $W$ of 2021 rows and 42 columns and four lists $c$ of 64 scores, \wAll{} numbers in all. They sit in an ordinary file of \wFileKb{} kB on the laptop, \texttt{src/quantumshogi/data/primed\_005120000.npz}. The QPU stores none of them.
-It receives 42 angles per circuit, starts every shot with all qubits in $\ket0$, and forgets everything when it measures. Figure~\ref{fig:weights} shows what they look like. The angles start as random numbers within $\pm0.05$ radians. After training, the \wUsed{} rows that occurred in play have a typical size of \wRms{} radians; the others stand for things that cannot happen, such as an unpromoted pawn on the last rank, or did not. The scores
-start anywhere between $-1$ and 1, and most end near one of the two: learning has sorted the bitstrings into good and bad ones.
+\paragraph{Where the weights are.} The player of the next sections is an ensemble, a jury of four. Its four circuits have the same six-qubit wiring but their own weights: each started from other random numbers. They trained together, choosing every move of the self-play games by their average and learning towards the same targets, but each saw its own random selection of the positions. That keeps their mistakes from being identical. So one board gives four different sets of angles and four values, and the laptop averages the values. All its weights together are four tables $W$ of 2021 rows and 42 columns and four lists $c$ of 64 scores, \wAll{} numbers in all. They sit in an ordinary file of \wFileKb{} kB on the laptop, \texttt{src/quantumshogi/data/primed\_005120000.npz}. The QPU stores none of them. Figure~\ref{fig:weights} shows what they look like. The angles start as random numbers within $\pm0.05$ radians. After training, the \wUsed{} rows that occurred in play have a typical size of \wRms{} radians; the others stand for things that cannot happen, such as an unpromoted pawn on the last rank, or that did not come up. The scores
+start anywhere between $-1$ and 1, and most end near one of the two.
 
 \paragraph{When the angles are computed.} The file is read once, when the program starts. After that, every time the player is to move, the laptop tries each legal move, about 35 of them, and adds up the thirteen rows for the board that would result, in each of the four tables. With 35 boards and four circuits to judge each, that makes about 140 sets of 42 angles, and they go to the QPU together in one job. The QPU runs 19 copies of the circuit side by side, on 114 of its 156 qubits, so it needs 8 rounds to get through them, and repeats each round 256 times.
-Every repetition begins with all qubits reset to $\ket0$; the angles are what turns this blank state into a statement about one board. The measurement ends it. Nothing survives to the next repetition, let alone to the next move. During a game the tables stay as they are and only the board changes. During training the laptop changes the tables after every job, so the same board gets slightly different angles the next time.
+Every repetition begins with all qubits reset to $\ket0$ and ends with their measurement. Nothing survives from one repetition to the next, or from one move to the next. During a game the tables stay as they are and only the board changes. During training the laptop changes the tables after every job, so the same board gets slightly different angles the next time.
 
 Write $R_P(\theta)=e^{-i\theta P/2}$ for a Pauli matrix $P$, and $n(s)\in\{0,1,2\}^{2021}$ for the vector that counts how often each row occurs in $s$. Then $\alpha(s)=W^{\mathsf T}n(s)$. The circuit consists of seven \emph{blocks}; block $j$ applies $B_j(\beta)=\bigotimes_{q=1}^6R_{P_j}(\beta_q)$ with $P_j\in\{Y,Z\}$ and six of the 42 angles $\beta$. Between the blocks stand fixed CZ gates.
 
@@ -158,7 +165,7 @@ B_j\Bigl(\sum_i\beta^{(i)}\Bigr)=\prod_iB_j\bigl(\beta^{(i)}\bigr)\quad\text{in 
 
 Part (b) says what the circuit has become after training. Part (c) says why it generalises, for plain gradient steps: an experience $s_t$ turns the qubits of $s$ in proportion to $\langle n(s_t),n(s)\rangle$, the number of pieces that stand on the same squares in the same state. One could keep no table at all and stream the experiences
 themselves through the qubits, as oracle sketching does. Our own training uses the Adam optimiser, which rescales every step; (b) covers it, (c) does not. The scores $c$ are learned as well, but they are looked up after the measurement and turn no qubit. We checked (c) on \expSteps{} plain gradient steps: the streamed and the fused circuit agree to $10^{\expErr}$, and the typical rotation per experience is \expTypical{} radians. In practice the table is far cheaper than the stream, and one
-fused rotation per qubit is far shorter than thousands, so we fuse. The mathematics does not care, but the coherence time does.
+fused rotation is far shorter than thousands, so we fuse.
 
 A move changes few terms of the sum: the piece that moved, the one captured, and those whose attack bits changed. The board has to be read once per block, seven times in all.
 
@@ -195,8 +202,8 @@ behind oracle sketching, seen in the smallest possible example. Figure~\ref{fig:
 \begin{figure}[t]\centering\includegraphics[width=.62\linewidth]{shogi_stream}
 \caption{Error of the value when each angle is estimated from $T$ random pieces, averaged over 20 positions. Redrawing for every shot beats sharing one draw, and by more the larger $T$ is. The bound of Theorem~\ref{thm:sample} holds but is loose by a factor of about \streamLoose{} at the right end.}\label{fig:stream}\end{figure}
 
-\section{Learning by playing itself}
-Let $s\cdot a$ be the board after move $a$, seen by the opponent. A player that looks one move ahead picks the $a$ that maximises $-V(s\cdot a)$, and the best value it sees is a better estimate of $V(s)$ than the circuit's own. So we play, record the best value seen, pull the
+\section{Learning by playing itself}\label{sec:learn}
+Let $s\cdot a$ be the board after move $a$, seen by the opponent. A player that looks one move ahead picks the $a$ that maximises $-V(s\cdot a)$, and the best value it sees is usually a better estimate of $V(s)$ than the circuit's own. So we play, record the best value seen, pull the
 circuit towards the recorded numbers, and repeat. The only fixed points of reference are the ends of games: a player without a legal move has lost, and there the program does not ask the circuit but sets the value to $-1$. (Repetitions are also settled by the rules; the theorem leaves them out, because they depend on the history of the game.) One move in seven is random, to keep the games varied.
 
 Let $\mathcal S$ be the finite set of positions, $A(s)$ the legal moves in $s$, and $\mathcal V$ the set of functions $v:\mathcal S\to[-1,1]$ with $v(s)=-1$ whenever $A(s)=\emptyset$. For $v\in\mathcal V$ let
@@ -219,27 +226,28 @@ In both cases $(\mathcal T^kv)(s)\ge-(\mathcal T^{k-1}v)(r)=1$, and no value exc
 \end{proof}
 
 This is the sense in which the player looks forward. At the board it is short-sighted: one move, then a judgement. The depth is in the judgement, put there one ply per round of training. But the theorem is conditional, and we cannot check its condition: training makes the \emph{average} error on visited positions
-small, and $\varepsilon$ is the largest error on all $10^{18}$ of them. The theorem explains the mechanism. Whether our player profits from it is a question for experiment, and we test the conclusion directly.
+small, and $\varepsilon$ is the largest error on all $10^{18}$ of them. So the theorem says how training can store lookahead, and only measurement can say whether ours did.
 
-\paragraph{The run.} We trained the ensemble of four circuits on \nPositions{} positions of self-play in exact simulation, starting from random angles in $[-0.05,0.05]$. Compiled Python did this in \trainMinutes{} minutes on four processor cores. We kept six snapshots, the first one before any training. They ship with the program as its
-primed parameters, and you can play against each of them.
+\paragraph{The run.} We trained the ensemble of four circuits on \nPositions{} positions of self-play in exact simulation, starting from random angles in $[-0.05,0.05]$. Compiled Python did this in \trainMinutes{} minutes on four processor cores. We kept six snapshots, the first one before any training. They ship with the program,
+and you can play against each of them.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_learning}
-\caption{What self-play taught the circuit. Left: Elo ratings from a tournament between all six snapshots and four classical players, with the random mover at 0. Right: \mateN{} positions with a forced mate in three plies. Upper curve: share of games won from there against the two-ply search. Lower curve: share in which the first move is a mating move. Bars and dots carry 95\% intervals where they are wider than the mark. No noise.}\label{fig:learn}\end{figure}
+\caption{What self-play taught the circuit. Left: Elo ratings from a tournament between all six snapshots and four classical players, with the random mover at 0. Right: foresight in \mateN{} positions with a forced mate in three plies: how often a mating move gets a higher value than another move, among all moves and among checks only. One half is chance. Bars and dots carry 95\% intervals where they are wider than the mark. No noise.}\label{fig:learn}\end{figure}
 
-\paragraph{Results.} The rating climbs by \eloGain{} Elo from the first snapshot to the last (Figure~\ref{fig:learn}). \resultsSentence{} The untrained circuit is not as bad as it might be, \sRandomStart{} against a random mover, because the rules hand it every mate in one for free. That is why we
-compare with it rather than with chance.
+\paragraph{Results.} The rating climbs by \eloGain{} Elo from the first snapshot to the last (Figure~\ref{fig:learn}). \resultsSentence{} The untrained circuit already scores \sRandomStart{} against a random mover, because the rules hand it every mate in one. We therefore measure progress from there and not from chance.
 
-\paragraph{What a rook is worth.} Nobody told the player, so we asked it. In \worthN{} positions we moved one piece from the opponent's hand to ours and noted how much the value rose (Figure~\ref{fig:weights}c). A pawn is worth \worthPawn, a silver \worthSilver, a bishop \worthBishop, a gold \worthGold{} and a rook \worthRook, on a scale where a won game is 1. Before training all five are below 0.02. The material searches
-use values that we set by hand, with the bishop above the gold; the player came to the opposite view by itself.
+\paragraph{What a rook is worth.} Nobody told the player, but one can ask it. In \worthN{} positions we moved one piece from the opponent's hand to ours and noted how much the value rose (Figure~\ref{fig:weights}c). A pawn is worth \worthPawn, a silver \worthSilver, a bishop \worthBishop, a gold \worthGold{} and a rook \worthRook, on a scale where a won game is 1. Before training all five are below 0.02. The material searches
+use values that we set by hand, with the bishop above the gold. The player ranks them the other way round.
 
-\paragraph{Foresight.} The professional Harada Yasuo taught sh\=ogi as three-move reading (\raisebox{-.15em}{\includegraphics[height=1em]{japanese_reading}}): I play this, they answer that, then I play here. Our player reads one move. Has training taught it the other two? We collected \mateN{} positions with a forced mate in three plies and none in one, from games of the two-ply search with half
-of the moves random, so that no circuit had a hand in choosing them. We asked two questions: is the first move a mating move, and, playing on against the two-ply search, is the game won?
+\paragraph{Foresight.} The professional Harada Yasuo taught sh\=ogi as three-move reading (\raisebox{-.15em}{\includegraphics[height=1em]{japanese_reading}}): I play this, they answer that, then I play here. Our player reads one move. Has training taught it to see the other two? We collected \mateN{} positions with a forced mate in three plies and none in one, from games of the two-ply search with half
+of the moves random, so that no circuit had a hand in choosing them. In each we compared the value of every mating move with the value of every other move.
 
-The win is kept in \wonStart{} of the games before training and in \wonEnd{} after it. The value given to the mating moves climbs from \mateValueStart{} to \mateValueEnd, on the way to the 1 of Theorem~\ref{thm:ahead}(b) and well short of it. The mating move itself is the first choice in \mateStart{} of the positions before training, in \matePeak{} at the best snapshot, and only in \mateEnd{} at the end. That surprised us, and we first suspected the test. The reason lies in
-the rules of the training: a win now and a win later are both worth 1, so nothing rewards haste. The trained player takes a sure win, not the shortest. A discount per move would change that; we left the player as it was. \mateSearch{}
+Before training a mating move beats another move \foreStart{} of the time, which is chance. At the best snapshot it is \forePeak. Mating moves are nearly always checks, though, and the player may only have learned to like checks. So we compared checks with checks: \foreCheckStart{} before training and \foreCheckPeak{} at the best snapshot. So the values carry information about what happens two plies later, and that information came from training.
 
-\paragraph{An outside opponent.} So far we wrote both players, and one may worry that ours has only learned to beat its relatives. Fairy-Stockfish~\cite{fairy} is an established engine for chess variants. It plays minishogi at adjustable strength, and it had no part in our training. We gave it 1000 search nodes per move and let
+At the end of training the two numbers are lower, \foreEnd{} and \foreCheckEnd, and the mating move is the first choice in only \mateEnd{} of the positions, down from \matePeak. The likely reason lies in
+the rules of the training. A win now and a win later are both worth 1, so nothing rewards haste, and the trained player takes a sure win over a short one. A discount per move should change that; we have not tried it. Playing on against the two-ply search, the player wins \wonEnd{} of these positions after training and \wonStart{} before. That says less than it seems to, because the two-ply material search wins \mateSearchWon{} of them as well.
+
+\paragraph{An outside opponent.} So far we wrote both players, and ours may have learned only to beat its relatives. Fairy-Stockfish~\cite{fairy} is an established engine for chess variants. It plays minishogi at adjustable strength, and it had no part in our training. We gave it 1000 search nodes per move and let
 the snapshots play it at six levels (Table~\ref{tab:engine}). At the weakest level the circuit goes from \engineLowBefore{} before training to \engineLowAfter{} after it, and at level 0 from \engineZeroBefore{} to \engineZeroAfter. \fairySentence{}
 
 \begin{table}[h]\centering\small
@@ -259,11 +267,13 @@ We retrained from scratch with one thing changed at a time, \armSeeds{} runs eac
 
 \emph{A quantum circuit is not.} \entangleSentence{}
 
+All variants use the same optimiser settings, and we tuned none of them separately. So this is a ranking at these settings and at 640{,}000 positions, no more. It is enough to refute the hope that interference or entanglement helps here.
+
 \emph{Size.} \sizeSentence{}
 
 \label{sec:ens}\emph{Ensembles.} \ensembleSentence{} All members read the same stream of games, but each new position is shown to each member a random number of times, on average once. This is online bagging~\cite{oza}. On a QPU the members sit side by side, so an ensemble costs qubits and not time.
 
-We had fixed the shape of the player, three layers with CZ gates and four members, before these runs, and we did not go back to pick the winner. Its long training is a different regime in any case: \nPositions{} positions instead of 640{,}000.
+We had fixed the shape of the player, three layers with CZ gates and four members, before these runs, and we did not go back to pick the winner.
 
 \section{Noise}
 \begin{proposition}[Noise and shots]\label{prop:noise}
@@ -279,7 +289,7 @@ In the second case $|Y-(fV+g)|\le t$, so $fV(\hat a)+g\ge fV(a^*)+g-2t$. Divide 
 \end{proof}
 
 At Heron r3 calibration our noise model has $q=\faultProb$, and the first bound allows large errors. The measured effect is much milder, because noise mostly shrinks all values towards the middle: on opening moves the noisy values follow the exact ones with slope \slopeOne{} at noise $\times1$ and \slopeTen{} at $\times10$, and correlation \corrTen{} even then.
-A player that compares values does not mind if all of them shrink. Figure~\ref{fig:noise} shows the consequence.
+The order of the moves survives if all values shrink alike, which is the second case of the proposition. Figure~\ref{fig:noise} shows the consequence.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_noise}
 \caption{Left: the trained player with 256 shots per circuit as all error rates of the QPU are scaled up; at the far right random bits replace the QPU. Right: the same player at Heron noise with fewer or more shots.}\label{fig:noise}\end{figure}
@@ -287,7 +297,7 @@ A player that compares values does not mind if all of them shrink. Figure~\ref{f
 \noiseSentence{} \shotsSentence{}
 
 \section{Learning on the QPU}\label{sec:device}
-Everything so far was primed in simulation, which is the sensible way to train six qubits. The program can also learn from the device alone. The free and small IBM plans allow jobs but no sessions, and each job costs about two seconds before the first shot. So we put one full step of learning into one job: all moves on 32 boards,
+Everything so far was trained in simulation, which is the sensible way to train six qubits. The program can also learn from the device. The free and small IBM plans allow jobs but no sessions, and each job costs about two seconds before the first shot. So we put one full step of learning into one job: all moves on 32 boards,
 which decide the next moves and give the targets, and for 32 earlier positions the circuit with each angle turned by $+90^\circ$ and by $-90^\circ$.
 
 \begin{proposition}[One job, one unbiased gradient]\label{prop:grad}
@@ -300,9 +310,7 @@ Let $p_\alpha(b)$ be the probability that the device, noise included, returns $b
 (a) By independence the expectation is $(F-y)\bigl(F(\alpha+\frac\pi2e_k)-F(\alpha-\frac\pi2e_k)\bigr)$. By Lemma~\ref{lem:sine} the second factor is $2\,\partial_{\alpha_k}F$. (b) By independence the expectation is $2(F-y)\,p_\alpha(b)$, and $\partial_{c_b}F=p_\alpha(b)$. (c) $\hat a$ depends on the first set only, so $\E\,x''_{\hat a}=\sum_a\Pr(\hat a=a)\,u_a\le\max_au_a$.
 \end{proof}
 
-We use (a) and (b) with targets $y$ from earlier jobs, and (c) to record new targets.
-
-The last point matters. Picking the largest of 35 noisy numbers and believing it is a reliable way to fool oneself.
+We use (a) and (b) with targets $y$ from earlier jobs, and (c) to record new targets. Without (c) the largest of 35 noisy numbers would be recorded, and it is too large on average. The assumption that noise does not depend on $\alpha$ is a fair one on a Heron QPU: $R_Z$ is a change of reference frame and takes no pulse, and $R_Y(\theta)$ is two fixed $\sqrt X$ pulses with such changes around them. Drift during a job would violate it.
 
 \begin{figure}[t]\centering\includegraphics[width=.95\linewidth]{shogi_device}
 \caption{Training on a simulated Heron QPU, one job per update, starting from the snapshot at \devFrom{} positions. Strength is measured without noise after every hundred jobs. Processor time is the estimate of~\cite{faryad}. In the control run random bits replace the QPU and everything else is unchanged.}\label{fig:device}\end{figure}
@@ -311,7 +319,7 @@ With 19 copies of the circuit side by side, which is what our packing achieves o
 that does, with measured gradients, measured targets and Heron noise throughout: \devStart{} $\to$ \devEnd{} against the greedy player and \devStartTwo{} $\to$ \devEndTwo{} against the two-ply search. \devControlSentence{} In exact simulation a laptop gets through the same number of positions in minutes.
 
 \section{On a real QPU}\label{sec:real}
-Everything above was simulated. How much of it survives contact with a Heron processor? We ran five tests on \texttt{ibm\_kingston}, the first also on \texttt{ibm\_fez}, and each of them again on the simulator with the error rates that the machine reported that day.
+Everything above was simulated. How much of it holds on a Heron processor? We ran five tests on \texttt{ibm\_kingston}, the first also on \texttt{ibm\_fez}, and each of them again on the simulator with the error rates that the machine reported that day. A sixth test, for entanglement, is in Section~\ref{sec:evidence}.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_hardware}
 \caption{Left: values of \hwCircuits{} trained circuits, each measured with \hwShots{} shots in a single job, against their exact values. Right: slope of such lines when every CZ is replaced by one, three or five CZs, which leaves the ideal circuit unchanged and multiplies its two-qubit noise. Solid: measured. Dashed: simulated from the calibration of the same machine.}\label{fig:hardware}\end{figure}
@@ -326,10 +334,10 @@ confirmed every mate. The QPU needed \chipEngineSeconds{} seconds of processor t
 \emph{A stronger engine.} At level 0 the engine already beats our two-ply search most of the time. We then moved it up to level 10 and let the QPU think twice: a second job measures every answer to the best four moves, and a move is worth what its best answer leaves. Simulated with 40 games per level, this player scores \lookZero{} at level 0, \lookThree{} at level 3, \lookFive{} at level 5,
 \lookTen{} at level 10 and \lookTwenty{} at level 20, the engine's full strength at 1000 nodes per move. With one look the scores at levels 5, 10 and 20 are \oneFive, \oneTen{} and \oneTwenty{} in 100 games. On the QPU it won \chipTenWins{} of \chipTenGames{} games at level 10, one by mate and one because the engine repeated a position for the fourth time. That is where the simulation puts it, and it is a clear defeat. The match took \chipTenSeconds{} seconds.
 
-\emph{Learning.} Finally the QPU trained, and this time from nothing: one circuit with random angles. Each of \hwUpdates{} jobs measured the next moves of 8 games, the targets, and the gradients at 8 earlier positions, with \hwLearnShots{} shots per circuit; the laptop only added up. This took \hwLearnMinutes{} minutes of processor time and \hwLearnPositions{} positions.
-We then compared the angles before and after in exact simulation over 4000 games per opponent, so that the numbers show what was learned and not how noisy the QPU is. The control repeats everything with random bits in place of the QPU. It is needed, because the rules alone might teach something: mates and repetitions enter the targets even if every measurement is noise. \hwLearnSentence{}
+\emph{Learning.} Finally the QPU trained one circuit, starting from random angles. Each of \hwUpdates{} jobs measured the next moves of 8 games, the targets, and the gradients at 8 earlier positions, with \hwLearnShots{} shots per circuit. The laptop applied the rules, summed the angles, and turned the measured gradients into new weights with the Adam optimiser. This took \hwLearnMinutes{} minutes of processor time and \hwLearnPositions{} positions.
+We then compared the angles before and after in exact simulation over 4000 games per opponent, so that the numbers show what was learned and not how noisy the QPU is. The control repeats everything with random bits in place of the QPU. It is needed because the rules alone might teach something: mates and repetitions enter the targets even if every measurement is noise. \hwLearnSentence{}
 
-Did the learning come from the QPU? Its bitstrings are all one needs. Every job was logged with a digest of the angles it carried. We started again from the untrained weights, fed the learning rule with the bitstrings that IBM returned, and compared: the angles computed for each next job had the logged digest, \hwUpdates{} times out of \hwUpdates, and the final weights are the same. This replay also gives the learning curves of Figure~\ref{fig:relearn}. The counts are in the repository, so anyone can repeat it offline. \relearnSentence{}
+Did the learning come from the QPU? Every job was logged with a digest of the angles it carried. We started again from the untrained weights, fed the learning rule with the bitstrings that IBM returned, and compared: the angles computed for each next job had the logged digest, \hwUpdates{} times out of \hwUpdates, and the final weights are the same. So no other source of values entered the training. The replay also gives the learning curves of Figure~\ref{fig:relearn}. The counts are in the repository, and the replay needs no QPU. \relearnSentence{}
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_relearn}
 \caption{Learning on the QPU, one job at a time. After every ten jobs we took the weights and measured their strength in exact simulation, 4000 games per point, so the 95\% intervals are about the size of the dots. The spread between runs of the same kind is much larger. Three simulated runs and three runs on random bits, one real run.}\label{fig:relearn}\end{figure}
@@ -349,19 +357,48 @@ Trained on it, against random mover & \hwAfterRandom & \hwSimRandom & \hwCoinRan
 \quad against its untrained self & \hwDuel & \hwSimDuel & \hwCoinDuel &\\\bottomrule
 \end{tabular}\caption{The QPU next to its simulation and to random bits (for which correlation and slope are 0 by construction). Before training the circuit scores \hwBeforeRandom{} against the random mover, \hwBeforeGreedy{} against the greedy player, and \engineChipBefore{} against the engine. Simulated training was repeated with \hwSimSeeds{} seeds and the control with \hwCoinSeeds; ranges are given. On the QPU it was done once.}\label{tab:hw}\end{table}
 
-\section{Where the moves come from}\label{sec:evidence}
-A quantum computer in a loop with a laptop invites a fair question: who is playing? A program could send circuits to a QPU, ignore the answers, and move by some engine hidden in the classical part. So we did two things. We followed the bits, and we pulled out parts.
+\section{Is it quantum?}\label{sec:evidence}
+A critic can grant everything so far and still say: this is a table of numbers on a laptop with an expensive random number generator attached. The complaint contains three questions. Do the moves come from the QPU at all? If so, does the QPU do anything there that a box of classical random bits, driven by the same angles, would not do? And if so, does the player need it? The answers are yes, yes and no.
 
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_evidence}
-\caption{One move of \texttt{ibm\_kingston} against Fairy-Stockfish. (a) The QPU drops its bishop with \texttt{\evMove}. (b) Each of the four circuits for this move ran on six qubits; grey qubits were busy with other moves in the same shots. (c) The 256 bitstrings of each circuit, IBM job \texttt{\evJob}. Bars further right are better for the opponent. (d) The averages with the sign turned give the value of the move, and the largest of \evMoves{} values is played. Shot noise is visible: exact arithmetic would have preferred another drop by a hair. (e) Score of the trained player when parts of the quantum computer are removed, in simulation; lines are 95\% intervals.}\label{fig:evidence}\end{figure}
+\caption{One move of \texttt{ibm\_kingston} against Fairy-Stockfish. (a) The QPU drops its bishop with \texttt{\evMove}. (b) Each of the four circuits for this move ran on six qubits; grey qubits were busy with other moves in the same shots. (c) The 256 bitstrings of each circuit, IBM job \texttt{\evJob}. Bars further right are better for the opponent. (d) The averages with the sign turned give the value of the move, and the largest of \evMoves{} values is played. Shot noise is visible: exact arithmetic would have preferred another drop by a small margin. (e) Score of the trained player when parts of the quantum computer are removed, in simulation; lines are 95\% intervals.}\label{fig:evidence}\end{figure}
 
-\emph{Following the bits.} IBM keeps the raw results of every job. We downloaded those of the ten games against Fairy-Stockfish, \evCircuits{} circuits and \evBits{} million bitstrings, and gave a fresh program nothing but the rules, the learned scores of the 64 bitstrings, and the counts. It reproduced all \evDecisions{} moves. The rules alone settle \evRules{} of them, a mate in one or a repetition; the other \evCircuit{} were
-decided by the counts. Next we shuffled the counts between the boards of the same job. These are real data from the same QPU in the same second, only attached to the wrong moves. The program now finds the best move of the exact circuit in \evSameSwapped{} of the cases instead of \evSameQpu, about as often as with random bits (\evSameCoin; a player in check has few moves, so luck finds the best one more often than one might think). So the choice travels through the bitstrings, and through nothing else.
+\paragraph{Do the moves come from the QPU?} IBM keeps the raw results of every job. We downloaded those of the ten games against Fairy-Stockfish, \evCircuits{} circuits and \evBits{} million bitstrings, and gave a fresh program nothing but the rules, the learned scores of the 64 bitstrings, and the counts. It reproduced all \evDecisions{} moves. The rules alone settle \evRules{} of them, a mate in one or a repetition; the other \evCircuit{} were
+decided by the counts. Next we shuffled the counts between the boards of the same job. These are real data from the same QPU and the same job, attached to the wrong moves. The program now finds the best move of the exact circuit in \evSameSwapped{} of the cases instead of \evSameQpu, about as often as with random bits (\evSameCoin; a player in check has few moves, so luck finds the best one more often than one might think). So apart from the \evRules{} moves settled by the rules, the choice is made by the bitstrings, given the learned scores.
 
-\emph{Pulling out parts.} The remaining question is which part of the circuit matters. We kept the angles and changed the circuit (Figure~\ref{fig:evidence}e). With random bits in place of the measured ones the score against the two-ply search is \evGamesCoin. If all qubits are also measured after every layer, every gate and angle is still there, but amplitudes cannot interfere, and what remains is a classical random walk on bitstrings. It scores \evGamesWalk, down from
-\evGamesFull. Without the CZ gates the score is \evGamesNoCz. In this player, then, interference within single qubits carries more than entanglement between them. These circuits were trained intact, so the numbers say what this player uses, not what a circuit without the part could learn; Section~\ref{sec:arms} has that comparison.
+\paragraph{What would be left without quantum mechanics?} The circuit has a natural classical shadow. Dephase every qubit after every layer, and no interference survives from one layer to the next.
 
-None of this shows that a quantum computer is \emph{needed}. Six qubits are easily simulated, and the simulator plays the same game. It shows that when the QPU is in the loop, the QPU decides. The page \texttt{docs/shogi/qpu.html} replays the ten games from the counts and lets the reader swap the source of the bits.
+\begin{proposition}[Without coherence]\label{prop:deph}
+(a) Let every qubit be dephased in the basis $\ket0,\ket1$ after every layer. Then the measured bitstring has the distribution of six independent classical bits that start at 0, where bit $q$ is flipped in layer $l$ with probability $\sin^2(\theta_{l,q}/2)$ and $\theta_{l,q}$ is its $R_Y$ angle, $l=1,\dots,4$. In particular $\Pr(0)-\Pr(1)=\prod_l\cos\theta_{l,q}$ for bit $q$.
+(b) The value then does not depend on any of the 18 $R_Z$ angles. (c) If instead the CZ gates are left out and nothing is dephased, the qubits are independent, and the distribution of qubit $q$ depends only on its own seven angles.
+\end{proposition}
+\begin{proof}
+(a) Before each layer the state is diagonal, $\rho=\sum_bp(b)\ket b\bra b$: this holds at the start, and dephasing restores it. The diagonal of $R_Y(\theta)\ket b\bra bR_Y(\theta)^\dagger$ is $\cos^2\frac\theta2$ at $b$ and $\sin^2\frac\theta2$ at the flipped bit, for each qubit separately. $R_Z$ and CZ are diagonal and leave the diagonal of $\rho$ alone, and dephasing keeps only the diagonal. The final measurement plays the part of the last dephasing. A flip with probability $\sin^2\frac\theta2$ multiplies $\Pr(0)-\Pr(1)$ by $1-2\sin^2\frac\theta2=\cos\theta$. (b) The $R_Z$ angles do not occur in (a). (c) Without CZ gates the circuit is a tensor product of one-qubit circuits.
+\end{proof}
+
+This shadow has the same angles, the same table and the same scores. Six biased coins could replace the QPU. The proposition says where to look for the difference, and the data we already had were enough for two tests. For the third we ran one more job.
+
+\begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_quantum}
+\caption{Quantum effects in the circuits that play and learn, on \texttt{ibm\_kingston}. Left: the \qRzNumber{} slopes of the value by an $R_Z$ angle that were measured during training. Without coherence all of them would be zero, up to shot noise of \qRzNoise. Right: an entanglement witness on one pair of neighbouring qubits in each of \witN{} game circuits, with standard errors. The mean is at least 0 for every state that is not entangled. Orange: the same measurement with the CZ gates left out.}\label{fig:quantum}\end{figure}
+
+\emph{Test 1: which description fits the bits?} We held three descriptions against every bitstring of the training, \qAll{} circuits with 1024 shots each: the full circuit, the circuit without CZ gates, and the dephased circuit. Each may mix in uniform noise, with one strength fitted to all the data. Per shot, the full circuit predicts the outcome \qBitsTrainFull{} bits better than uniform noise does, the dephased circuit \qBitsTrainDephased{} bits, and the circuit without CZ gates \qBitsTrainNoCz.
+The full circuit is the better description of every single one of the \qAll{} circuits. In the ten games against Fairy-Stockfish the numbers are \qBitsGameFull, \qBitsGameDephased{} and \qBitsGameNoCz, and the full circuit wins in \qGameDephased{} of the cases against the dephased one and in \qGameNoCz{} against the one without CZ gates.
+
+\emph{Test 2: slopes that should not exist.} The training measures the slope of the value by every angle. By part (b), 18 of the 42 slopes vanish without coherence. We measured \qRzNumber{} of them. Their r.m.s.\ size is \qRzRms, against \qRzNoise{} for shot noise alone, and they follow the theory of the full circuit with correlation \qRzCorr{} (Figure~\ref{fig:quantum}, left). The same data test part (c). Turning an angle on one qubit moves the measured polarisation of its neighbour by \qNextRms{} r.m.s., against shot noise of \qNextNoise, again as computed (correlation \qNextCorr).
+
+\emph{Test 3: entanglement.} Neither test shows entanglement, since a classical signal between neighbours could also make one depend on the other. For this we used a witness. Take the state of two neighbouring qubits in theory, and let $\ket\varphi$ be the eigenvector of its partial transpose with the most negative eigenvalue. The operator $(\ket\varphi\bra\varphi)^{\Gamma}$, where $\Gamma$ is the partial transpose, has a mean of at least 0 on every state that is not entangled~\cite{peres,horodecki}, whatever the noise.
+It is a sum of products of Pauli matrices, so nine settings of local measurements give its mean. We fixed the circuits (all four for the board after each of the first 19 moves that the circuits decided in the ten games), the pair in each, and the criterion of five standard deviations before the run, and committed them to the repository.
+
+On \texttt{ibm\_kingston} the mean over the \witN{} circuits is $\witMean$, where a perfect QPU would give $\witTheory$, with a typical standard error of \witError. In \witPass{} of the \witN{} circuits it lies more than five standard errors below zero; in one it has the wrong sign. With the CZ gates left out, none of the \witN{} passes, and the mean is $+\witControl$ (Figure~\ref{fig:quantum}, right). The job used \witSeconds{} seconds.
+
+What these tests do not do is convince a determined sceptic. They trust that a single-qubit rotation is what IBM says it is, and that readout errors are independent between qubits. They exclude this classical model with these angles; a classical model that may choose its probabilities freely can fit anything, and a laptop that computes 64 amplitudes could have produced the same data. A test that excludes this needs either separated devices or a circuit too large to simulate, and ours is neither.
+
+\paragraph{Does the player use it?} We kept the learned angles and changed the circuit (Figure~\ref{fig:evidence}e), in simulation. With random bits the score against the two-ply search is \evGamesCoin. Without coherence it is \evGamesWalk, down from \evGamesFull; without CZ gates, \evGamesNoCz. So this player loses when either effect is taken away. But it was trained with both, and most changes to a trained model hurt it.
+
+\paragraph{Does the player need it?} The fair question is what a player learns that never had these effects. We asked it in Section~\ref{sec:arms}: without CZ gates \armNoCzMean, without coherence \armDephasedMean, the full circuit \armCircuitMean. The effects are present, the trained player relies on them, and a player that never had them does better. Bowles et al.~\cite{bowles} found the same for entanglement on their benchmarks.
+
+\paragraph{Clifford gates.} Circuits of Clifford gates can be simulated efficiently at any size~\cite{gottesman}. The CZ gates and the $\sqrt X$ pulses here are Clifford; the learned rotations are not. The stabilizer R\'enyi entropy~\cite{leone}, which is zero for every stabilizer state, averages \magicMean{} on game positions, against \magicHaar{} for random six-qubit states. Across the middle cut the circuits hold \entMean{} ebits of entanglement on average, of a possible 3.
+Rounding every angle to a multiple of $\pi/2$ leaves a Clifford circuit, and the score against the two-ply search drops from \cliffExact{} to \cliffHalf; multiples of $\pi/8$ give \cliffEighth. We read this as a statement about precision. Coarse weights would hurt a classical model too. At six qubits none of these numbers bears on the cost of simulation, which is 64 amplitudes in any case.
 
 \section{Playing a human}
 Your opponent evaluates every legal move, on average about 35, with four circuits and 256 shots each. That is one job of about \moveSeconds{} metered seconds, so a game of 30 moves uses \gameMinutes{} minutes of the allowance, plus whatever time the queue takes.
@@ -374,30 +411,33 @@ Your opponent evaluates every legal move, on average about 35, with four circuit
 The whole game lives in one file. Job numbers are written before waiting and results after, so the program can be stopped at any point and never sends a job twice. A second job per move can measure the opponent's answers to the best few moves. \replySentence{} The page \texttt{docs/shogi/index.html}
 plays the same game in a browser, with the same weights and the same noise, and shows what was measured for each move.
 
-\section{What is quantum here, and what is not}\label{sec:quantum}
-Each value is an expectation over measured bitstrings, and it depends on interference: with the qubits dephased between layers the $R_Z$ angles would have no effect. The learned table is a list of rotation angles. The gradient comes from the circuit itself.
+\section{Objections and answers}\label{sec:quantum}
+\emph{``This is a lookup table with a quantum computer attached.''} Largely right. What the player has learned is \nParams{} numbers per circuit, and they live on the laptop. The QPU stores nothing. It evaluates one function, from 42 angles to a distribution over 64 bitstrings, by letting amplitudes interfere. Section~\ref{sec:evidence} shows that it does so, and that this function decides the moves.
 
-\emph{Is it more than Clifford gates?} Circuits of Clifford gates can be simulated efficiently at any size~\cite{gottesman}. The CZ gates and the $\sqrt X$ pulses here are Clifford; the learned rotations are not. Two measurements show that this matters. First, we rounded every angle to the nearest multiple of $\pi/2$, which leaves a Clifford circuit: the score against the two-ply search
-drops from \cliffExact{} to \cliffHalf, while multiples of $\pi/8$ give \cliffEighth. Second, the stabilizer R\'enyi entropy~\cite{leone}, which is zero for every stabilizer state, averages \magicMean{} on game positions; random six-qubit states have \magicHaar. The circuits also entangle: across the middle cut they hold \entMean{} ebits of a possible 3.
-So the player uses non-Clifford resources and gets worse without them.
+\emph{``Then a laptop could do its part.''} Yes, and faster. Our simulator needs about two microseconds for a circuit; the QPU needs \shotCost{} milliseconds, with 256 shots and 19 circuits side by side. There is no speed-up here, and none is claimed.
 
-That is necessary for a quantum advantage and far from sufficient. Six qubits are 64 complex numbers. Our simulator needs about two microseconds for a circuit; the QPU needs \shotCost{} milliseconds. Classical models with a table of the same size learn faster (Section~\ref{sec:arms}), and the table, \nParams{} numbers per circuit, lives on the laptop. Going to more qubits is not a
-free way out: trainable circuits that avoid vanishing gradients tend to be the ones that can be simulated~\cite{cerezo}. We therefore claim that a noisy QPU can learn and play a complete game, not that it should.
+\emph{``So the quantum part is useless.''} For this game and this circuit, yes. A model without coherence learns better. The ablation of the trained player, taken alone, would suggest the opposite, which is why the retrained models matter.
 
-There are two places where the picture could change. The rules oracle is small enough that a fault-tolerant machine with a few hundred logical qubits could search move sequences in superposition, with the quadratic savings known for game trees~\cite{cleve}; at \orToffoli{} million Toffolis per call this is far off, and quadratic savings
-are easily eaten by the overhead of error correction~\cite{babbush}. And Theorem~\ref{thm:sample} is the small end of a mechanism with proven exponential savings in \emph{memory}~\cite{zhao}. A game whose value depends on a table too large to store, seen only as a stream of positions, would be the case to look for. Minishogi, whose table has 85{,}000 entries, is not it.
+\emph{``The laptop does the real work.''} It does a good deal: the rules, the mates in one, the bits that say which pieces are attacked and defended, the sums and the optimiser. All of that is still in place when random bits replace the QPU, and the player then scores \evGamesCoin{} against the two-ply search instead of \evGamesFull. The attack and defence bits are a choice of ours that surely helps. We have not measured how much.
 
-\paragraph{The three questions.} Can a circuit read the whole board? Yes: every piece turns every qubit, and nobody chose by hand what matters. It does get help from the laptop, which works out from the rules which pieces are attacked and which are defended. Can it learn without being told what a rook is worth? Yes, and it can tell us afterwards. Can the learning go on inside 180 minutes of processor time? In simulation yes, from \devStart{} to \devEnd{} against the greedy player. The real run used \hwLearnMinutes{} minutes, started from nothing and went from \hwBeforeGreedy{} to \hwAfterGreedy. That is a beginner, but one that learned on a quantum computer.
+\emph{``More qubits would change the picture.''} Not by themselves. Eight qubits did not beat two in Section~\ref{sec:arms}. And trainable circuits that avoid vanishing gradients tend to be the ones that can be simulated~\cite{cerezo}.
 
-\paragraph{Limits of this study.} Outside Section~\ref{sec:real} noise is simulated from calibration medians and leaves out crosstalk, leakage and drift. The runs on the QPU are short: one training run and 40 games on one day. One network shape was tuned by hand on a handful of short runs before the reported ones. Training runs differ by a few points from seed to seed, and the shipped player is a single long run. \openingsSentence{} Classical search is far stronger than anything here.
+\emph{``The training on the QPU was a single run.''} It was. Three simulated runs and three runs on random bits say how much luck to expect, and the difference is larger than that. One run cannot say whether the QPU learns better or worse than its simulation.
 
-\paragraph{What would make it stronger.} More self-play, which is cheap: the worth of every piece was still growing when we stopped. A circuit with one layer, which learned faster in Section~\ref{sec:arms}. And a deeper look at the board, which costs one job per ply. Longer circuits are the last thing we would try.
+\emph{``What was it good for?''} It is a complete loop on real hardware: a noisy QPU plays, supplies its own training data, and improves. The training, ten of the games and the entanglement test can be traced to stored bitstrings. The problem is small enough that each answer can be compared with the exact one, so one can ask which quantum effects occur and whether they matter. Here they occur and do not matter.
+
+\paragraph{Where a quantum computer might help.} We see two places. A fault-tolerant machine with a few hundred logical qubits could run the rules circuit on superpositions of moves and search with the quadratic savings known for game trees~\cite{cleve}. At \orToffoli{} million Toffolis per call this is far off, and quadratic savings
+are easily eaten by the overhead of error correction~\cite{babbush}. And Theorem~\ref{thm:sample} is a small relative of a mechanism with proven exponential savings in \emph{memory}~\cite{zhao}. The case to look for is a function that depends on a table too large to store and seen only as a stream. The table of minishogi has 85{,}000 entries, so it is not that case.
+
+\paragraph{Limits of this study.} Outside Sections~\ref{sec:real} and~\ref{sec:evidence} noise is simulated from calibration medians and leaves out crosstalk, leakage and drift. The runs on the QPU are short: one training run, 40 games and one entanglement test on one day. The shape of the network and the optimiser were tuned by hand on a handful of short runs before the reported ones. With three runs per variant, a gap in which every run of one variant beats every run of another arises by luck once in twenty times, and we compared a dozen variants. Training runs differ by several points from seed to seed, and the shipped player is a single long run. \openingsSentence{} Classical search with a good evaluation is far stronger than anything here.
+
+\paragraph{What would make it stronger.} More self-play, which is cheap: the worth of every piece was still growing when we stopped. A circuit with one layer, or none at all, since both the one-layer circuit and the classical models learned faster. And a deeper look at the board, which costs one job per ply.
 
 \appendix
 \section{Technical appendix}\label{app}
 \paragraph{Code and data.} Everything needed to repeat this work is in one repository,
 \begin{center}\url{https://github.com/sympatheia-one/quantumchess}\end{center}
-the program, the six trained snapshots, every measured number behind the figures (\texttt{results/}), the bitstrings the QPU returned for the training and for the ten games at level 0, and the source of this paper. No file has to be fetched from elsewhere. The number macros and figures of this paper are written by \texttt{scripts/shogi\_paper.py} from those results; none was typed in by hand
+the program, the six trained snapshots, every measured number behind the figures (\texttt{results/}), the bitstrings the QPU returned for the training, for the ten games at level 0 and for the entanglement test, and the source of this paper. No file has to be fetched from elsewhere. The number macros and figures of this paper are written by \texttt{scripts/shogi\_paper.py} from those results; none was typed in by hand
 except where the text says ``about''.
 
 \paragraph{Input table.} The board is turned so that the side to move plays upwards, and mirrored so that its king is on the left half. A piece selects row $80\,x+4\,t+2u+d$, where $x<25$ is its square, $t<20$ its type (ten of ours and ten of theirs, promoted pieces counted separately), $u=1$ if it is attacked and $d=1$ if it is defended. Rows 2000 to 2019 stand for the
@@ -444,7 +484,7 @@ for 360 updates, at similar cost, simulated runs reach \designMany{} against the
 \setlength{\tabcolsep}{4.5pt}\begin{tabular}{llrrrr}\toprule
 Experiment & Machine & Jobs & Copies & Circuits & Seconds\\\midrule
 \rows{shogi_jobs}\bottomrule
-\end{tabular}\caption{Use of the real processor. Seconds are those charged by IBM. All job numbers are in \texttt{results/shogi\_hw\_*.json}. The formula of~\cite{faryad}, fitted on another machine, predicts \hwPredicted{} seconds for one training job; the average charge was \hwCharged.}\label{tab:jobs}\end{table}
+\end{tabular}\caption{Use of the real processor. Seconds are those charged by IBM. All job numbers are in \texttt{results/shogi\_hw\_*.json} and \texttt{shogi\_witness\_ibm\_kingston.json}. The formula of~\cite{faryad}, fitted on another machine, predicts \hwPredicted{} seconds for one training job; the average charge was \hwCharged.}\label{tab:jobs}\end{table}
 
 \paragraph{A game.} \texttt{ibm\_kingston} plays first against Fairy-Stockfish at level 0 and wins. Files run from a to e and ranks from 1 to 5 as seen by the first player; \texttt{+} is promotion and \texttt{@} a drop.
 \begin{quote}\small\ttfamily\raggedright \chipGame\end{quote}
@@ -460,9 +500,11 @@ All games are in \texttt{results/shogi\_hw\_games\_*.json}.
   python scripts/shogi_hardware.py values --device ibm:ibm_fez --confirm
   python scripts/shogi_hardware.py values \
          --device sim:1@results/calibration_ibm_fez.json
-  python scripts/shogi_relearn.py curve qpu    \# train again from the QPU's bits
-python scripts/shogi_relearn.py curve qpu           # training, from the QPU's bits
-python scripts/shogi_paper.py                     # figures and numbers
+  python scripts/shogi_relearn.py curve qpu        # train again from the QPU's bits
+  python scripts/shogi_quantum.py bits             # tests 1 and 2 of Section 10
+  python scripts/shogi_quantum.py witness          # test 3, simulated
+  python scripts/shogi_studies.py foresight        # ranking of mating moves
+  python scripts/shogi_paper.py                    # figures and numbers
 \end{verbatim}}
 Simulated results repeat exactly for a given seed, whatever the number of threads. Results from the QPU do not, which is why the raw bitstrings are stored.
 
@@ -533,6 +575,8 @@ Now \emph{mate} is flipped if $x=25$, $t$ is one step from $e$ as above, and $\m
 \bibitem{cleve} R.~Cleve, D.~Gavinsky, D.~L.~Yonge-Mallo, \emph{Quantum Algorithms for Evaluating MIN-MAX Trees}, arXiv:0710.5794 (2007).
 \bibitem{gottesman} S.~Aaronson, D.~Gottesman, \emph{Improved simulation of stabilizer circuits}, Phys.\ Rev.\ A 70, 052328 (2004).
 \bibitem{leone} L.~Leone, S.~F.~E.~Oliviero, A.~Hamma, \emph{Stabilizer R\'enyi Entropy}, Phys.\ Rev.\ Lett.\ 128, 050402 (2022).
+\bibitem{peres} A.~Peres, \emph{Separability criterion for density matrices}, Phys.\ Rev.\ Lett.\ 77, 1413 (1996).
+\bibitem{horodecki} M.~Horodecki, P.~Horodecki, R.~Horodecki, \emph{Separability of mixed states: necessary and sufficient conditions}, Phys.\ Lett.\ A 223, 1 (1996).
 \bibitem{babbush} R.~Babbush et al., \emph{Focus beyond Quadratic Speedups for Error-Corrected Quantum Advantage}, PRX Quantum 2, 010103 (2021).
 \end{thebibliography}
 \end{document}
