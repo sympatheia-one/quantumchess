@@ -17,6 +17,7 @@ all 20 (p = 1/21).
 """
 import argparse
 import copy
+import functools
 import hashlib
 import json
 import tempfile
@@ -128,14 +129,16 @@ def curve(a):
 def replay(a):
     """All learners look at the boards of the real run; only the assignment of answers to circuits differs."""
     out = []
+    with np.load(BITS) as f:
+        sizes = [range(n) for n in f["rows"]]
     with tempfile.TemporaryDirectory() as folder:
-        real, true = trainer(folder, "recorded"), recording()
-        real.answer = true
+        real, true = trainer(folder, "recorded"), functools.lru_cache(1)(lambda step, read=recording(): read(step, [(0, 0, sizes[step])]))
+        real.answer = lambda step, jobs: true(step)
         others = []
         for k in range(20):
             (Path(folder) / str(k)).mkdir()
             t, rng = trainer(Path(folder) / str(k), "recorded"), np.random.default_rng(100 + k)
-            t.answer = lambda step, jobs, rng=rng: rng.permutation(true(step, jobs))
+            t.answer = lambda step, jobs, rng=rng: rng.permutation(true(step))
             others.append(t)
         for _ in range(UPDATES):
             boards = copy.deepcopy(real.boards)
@@ -143,7 +146,8 @@ def replay(a):
             for t in others:
                 t.boards = copy.deepcopy(boards)
                 t.update(save=False)
-        assert np.array_equal(real.net.W.astype(np.float16), stored("ibm_kingston").W.astype(np.float16))
+        gap = float(np.abs(real.net.W - stored("ibm_kingston").W).max())
+        assert gap < 2e-3, gap                                  # as in `curve`: the stored weights are rounded to 16 bits
         for t in (real, *others):
             out.append({foe: float(sp.matches((100, sp.player(t.net)), (who, sp.player()), 4000, seed=8000)[0].mean()) for foe, who in (("random", 0), ("greedy", 1))})
             print(out[-1], flush=True)
