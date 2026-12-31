@@ -206,3 +206,8 @@ move, reply and outcome into one register, and learns from the shots whose flag 
 
 `make_dataset.py` needs a Stockfish binary, `train_value_net.py` needs `pip install -e '.[train]'`, and `make_paper.py` needs
 `matplotlib` and `pylatexenc`. `python-chess` is GPL-3.0, which matters if you redistribute this.
+
+## License
+
+The code, the trained weights and the measured data are available under the [MIT License](LICENSE). The text and figures of the papers in
+`paper/` are not covered by it.
