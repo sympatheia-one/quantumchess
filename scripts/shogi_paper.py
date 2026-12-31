@@ -65,7 +65,7 @@ def overview_figure():
     from matplotlib.patches import FancyArrowPatch, FancyBboxPatch
     fig, ax = plt.subplots(figsize=(7.4, 3.0))
     ax.set(xlim=(0, 100), ylim=(0, 40)), ax.axis("off")
-    for x, w, colour, name in ((0, 38.5, "#f3f3f3", "laptop"), (40, 23, "#e3effc", "QPU"), (64.5, 35.5, "#f3f3f3", "laptop")):
+    for x, w, colour, name in ((0, 38.5, "#f3f3f3", "host computer"), (40, 23, "#e3effc", "QPU"), (64.5, 35.5, "#f3f3f3", "host computer")):
         ax.add_patch(Rectangle((x, 14.5), w, 25, fc=colour, lw=0))
         ax.text(x + 1.2, 37.6, name, color=SOFT, fontsize=8, va="center", weight="bold")
 
@@ -74,15 +74,15 @@ def overview_figure():
         ax.text(x + w / 2, y + h - 2.6, title, ha="center", va="center", fontsize=7.4, weight="bold", color=INK)
         ax.text(x + w / 2, y + (h - 4.2) / 2, text, ha="center", va="center", fontsize=6.5, color=INK, linespacing=1.4)
 
-    box(1.2, 15.6, "1  Try a move", "for each legal\nmove, about\n35 of them")
-    box(20.6, 16.6, "2  Look up", "one row of table\n$W$ per piece;\nsum: 42 angles")
-    box(41.6, 19.8, "3  Run the circuit", "six qubits turn by the\n42 angles; measure;\nrepeat 256 times")
+    box(1.2, 15.6, "1  List moves", "all legal moves,\nabout 35 per\nposition")
+    box(20.6, 16.6, "2  Sum angles", "one row of table\n$W$ per piece;\nsum: 42 angles")
+    box(41.6, 19.8, "3  Run the circuit", "six qubits, 42 rotation\nangles, measurement;\n256 shots")
     box(66, 15.6, "4  Average", "score of each\nbitstring: table $c$;\nmean = value")
-    box(85, 13.8, "5  Choose", "the move that\nis worst for\nthe opponent")
+    box(85, 13.8, "5  Select", "move with the\nlowest value for\nthe opponent")
     go = lambda a, b, **k: ax.add_patch(FancyArrowPatch(a, b, arrowstyle="-|>,head_length=4,head_width=2.2", color=k.pop("color", INK), lw=1.3, shrinkA=0, shrinkB=0, **k))
     for a, b in ((16.8, 20.6), (37.2, 41.6), (61.4, 66), (81.6, 85)):
         go((a + .3, 25.7), (b - .3, 25.7))
-    box(20.6, 61, "The weights: tables $W$ and $c$, a file on the laptop", "Learning: the value of the best move is the target for the board before it.\nMeasure how the value reacts to each angle, then nudge $W$ and $c$.", y=1, h=10.5, ec=ORANGE)
+    box(20.6, 61, "Parameters: tables $W$ and $c$, stored on the host", "Training: the value of the best move is the target for the preceding position.\nMeasured gradients update $W$ and $c$.", y=1, h=10.5, ec=ORANGE)
     go((24.6, 11.8), (24.6, 16.7), color=ORANGE), go((70, 11.8), (70, 16.7), color=ORANGE), go((78, 16.7), (78, 11.8), color=ORANGE)
     ax.text(25.6, 13.1, "$W$", fontsize=7.5, color=INK, va="center"), ax.text(71, 13.1, "$c$", fontsize=7.5, color=INK, va="center")
     ax.text(79, 13.1, "values", fontsize=7.5, color=INK, va="center")
@@ -103,16 +103,16 @@ def weights_figure():
     cmap = LinearSegmentedColormap.from_list("d", [ORANGE, "#f4f4f4", BLUE])
     im = ax.imshow(table, cmap=cmap, vmin=-2, vmax=2, aspect="auto", interpolation="nearest")
     ax.set_yticks([*range(13), 14], [*names, "sum = angles"], fontsize=7.2, color=INK), ax.set_xticks([0, 11, 23, 35, 41], [1, 12, 24, 36, 42])
-    ax.set(title="a  thirteen rows of $W$ for one board", xlabel="angle number"), ax.grid(False), ax.tick_params(length=0)
+    ax.set(title="a  thirteen rows of $W$ for one position", xlabel="angle number"), ax.grid(False), ax.tick_params(length=0)
     for sp_ in ax.spines.values():
         sp_.set_visible(False)
     bar = fig.colorbar(im, ax=ax, orientation="horizontal", pad=0.17, aspect=40, shrink=0.8)
-    bar.set_label("radians (stronger colours: beyond 2)", fontsize=7.5), bar.outline.set_visible(False), bar.ax.tick_params(labelsize=7, length=0)
+    bar.set_label("radians (saturated beyond 2)", fontsize=7.5), bar.outline.set_visible(False), bar.ax.tick_params(labelsize=7, length=0)
     bx = fig.add_subplot(side[0])
     order = np.argsort(net.c[0])
     bx.bar(range(64), net.c[0][order], width=0.8, color=BLUE)
     bx.plot(range(64), start.c[0][order], ".", ms=2.5, color=SOFT)
-    bx.set(title="b  scores $c$ of the 64 bitstrings", ylim=(-1.05, 1.05), yticks=(-1, 0, 1), xlabel="bars: trained; dots: at the start")
+    bx.set(title="b  scores $c$ of the 64 bitstrings", ylim=(-1.05, 1.05), yticks=(-1, 0, 1), xlabel="bars: trained; dots: initial")
     bx.set_xticks([])
     cx = fig.add_subplot(side[1])
     last, first = str(max(checkpoints())), "0"
@@ -121,7 +121,7 @@ def weights_figure():
     cx.bar(range(5), gain, yerr=[worth["gain"][k][last]["ci"] for k, _ in kinds], width=0.62, color=BLUE, error_kw=dict(lw=1, ecolor=INK))
     cx.plot(range(5), [worth["gain"][k][first]["mean"] for k, _ in kinds], ".", ms=4, color=SOFT)
     cx.set_xticks(range(5), [n for _, n in kinds], fontsize=7, color=INK), cx.grid(axis="x", visible=False)
-    cx.set(title="c  gain in value from one piece", ylim=(-0.03, 0.5))
+    cx.set(title="c  learned piece values", ylim=(-0.03, 0.5))
     save(fig, "shogi_weights")
     used = (np.abs(W - start.W[0]) > 1e-6).any(1)
     macro("wUsed", f"{int(used.sum()):,}"), macro("wRms", f"{W[used].std():.2f}"), macro("wStart", f"{start.W[0][:-1].std():.2f}")
@@ -190,11 +190,11 @@ def oracle_figure():
     for a in (top, *low):
         a.axis("off")
     # a: registers against blocks
-    wires = [("move", 11, "from, to, promote"), ("position", 110, "25 squares, king, hand"), ("piece, taken", 8, "for making the move"), ("rays", 8, "one per direction"),
-             ("count, hit", 5, "answers to a pawn drop"), ("possible", 1, ""), ("pawn mate", 1, ""), ("legal", 1, "the answer")]
+    wires = [("move", 11, "from, to, promote"), ("position", 110, "25 squares, king, hand"), ("piece, taken", 8, "moved and captured"), ("rays", 8, "one per direction"),
+             ("count, hit", 5, "replies to a pawn drop"), ("possible", 1, ""), ("pawn mate", 1, ""), ("legal", 1, "output")]
     ys = [len(wires) - i for i in range(len(wires))]
     top.set(xlim=(-3.1, 12.3), ylim=(-.4, 10.5))
-    top.text(-3.05, 10.25, "a  the whole circuit, 145 qubits", va="center", fontsize=9)
+    top.text(-3.05, 10.25, "a  complete circuit, 145 qubits", va="center", fontsize=9)
     for (name, n, note), y in zip(wires, ys):
         top.plot([0, 12.2], [y, y], color=SOFT, lw=.8, zorder=0)
         top.text(-.55, y + (.17 if note else 0), name, ha="right", va="center", fontsize=8.5)
@@ -203,9 +203,9 @@ def oracle_figure():
             top.plot([.12, .28], [y - .14, y + .14], color=SOFT, lw=.8)
         top.text(-.05, y + .2, n, ha="center", va="center", fontsize=6.8, color=SOFT)
     M, P, T, A, C, S, D, L = range(8)
-    steps = [("move possible", "can the\npiece go\nthere?", (M, P), (S,)), ("make the move", "make\nthe\nmove", (M,), (P, T)), ("count answers", "count\nanswers to\na pawn drop", (M, P), (A, C)),
-             ("pawn mate", "no answer:\npawn mate", (M, P, C), (D,)), ("uncount answers", "undo\nthe count", (M, P), (A, C)), ("king attacked", "is my king\nattacked?", (P,), (A,)),
-             ("answer", "all well:\nlegal", (A, S, D), (L,)), ("undo", "undo\nall but\nthe answer", (M,), (P, T, A, C, S, D))]
+    steps = [("move possible", "pseudo-\nlegal\nmove", (M, P), (S,)), ("make the move", "perform\nthe\nmove", (M,), (P, T)), ("count answers", "count\nreplies to\npawn drop", (M, P), (A, C)),
+             ("pawn mate", "detect\npawn-drop\nmate", (M, P, C), (D,)), ("uncount answers", "uncompute\ncount", (M, P), (A, C)), ("king attacked", "attacks\non own\nking", (P,), (A,)),
+             ("answer", "set\noutput", (A, S, D), (L,)), ("undo", "uncompute\nancillas", (M,), (P, T, A, C, S, D))]
     for i, (key, text, reads, writes) in enumerate(steps):
         x = 1.15 + 1.42 * i
         hi, lo = ys[min(reads + writes)], ys[max(reads + writes)]
@@ -263,11 +263,11 @@ def oracle_figure():
     c2, a4, b3, a1, a5 = map(sq, ("c2", "a4", "b3", "a1", "a5"))
     assert p.board[c2] == B and Move(c2, a4, False) in p.legal_moves
     g, = gate("move possible", lambda c: value(c, o.frm) == c2 and value(c, o.to) == a4 and value(c, o.sq[c2]) == OWN[B])
-    draw(low[0], "b  can the bishop go from c2 to a4?", g, [("move starts on c2", o.frm), ("move ends on a4", o.to), ("no promotion", [o.promo]), ("our bishop on c2", o.sq[c2]), ("b3 is empty", o.sq[b3]), ("not our piece on a4", [o.sq[a4][3]])], "possible")
+    draw(low[0], "b  bishop move from c2 to a4", g, [("move starts on c2", o.frm), ("move ends on a4", o.to), ("no promotion", [o.promo]), ("our bishop on c2", o.sq[c2]), ("b3 is empty", o.sq[b3]), ("not our piece on a4", [o.sq[a4][3]])], "possible")
     g, = gate("king attacked", lambda c: value(c, o.sq[a1]) == OWN[K] and value(c, o.sq[a5]) == ENEMY[ROOK])
-    draw(low[1], "c  does the rook on a5 give check?", g, [("our king on a1", o.sq[a1]), ("a2 is empty", o.sq[5]), ("a3 is empty", o.sq[10]), ("a4 is empty", o.sq[15]), ("their rook on a5", o.sq[a5])], f"ray {label[g[2]][1] + 1}")
+    draw(low[1], "c  check by the rook on a5", g, [("our king on a1", o.sq[a1]), ("a2 is empty", o.sq[5]), ("a3 is empty", o.sq[10]), ("a4 is empty", o.sq[15]), ("their rook on a5", o.sq[a5])], f"ray {label[g[2]][1] + 1}")
     g = o.gates[o.blocks["answer"][0]]
-    draw(low[2], "d  the answer", g, [("possible", [o.pseudo]), ("no pawn mate", [o.mate]), ("no check from\nany of the\n8 directions", o.rays)], "legal")
+    draw(low[2], "d  output gate", g, [("possible", [o.pseudo]), ("no pawn mate", [o.mate]), ("no check from\nany of the\n8 directions", o.rays)], "legal")
     save(fig, "shogi_oracle")
     tof = lambda n: max(0, 2 * n - 3)
     macro("orMoveGates", f"{size['move possible']:,}"), macro("orAttackGates", f"{size['king attacked']:,}")
@@ -344,7 +344,7 @@ def evidence_figure(game=0, step=3):
     for q, (x, y) in at.items():
         cx.plot(x, y, "o", ms=5.4 if q in mine else 3.6, color=hues[mine[q]] if q in mine else "#b5b5b5" if q in busy else "white",
                 mec="white" if q in mine else "#b5b5b5", mew=.6, zorder=2)
-    cx.set_title("b  the 156 qubits; coloured: this move", y=1.0)
+    cx.set_title("b  qubits used for this move", y=1.0)
 
     hx = top[2].subgridspec(4, 1, hspace=.55)
     for m in range(net.members):
@@ -354,7 +354,7 @@ def evidence_figure(game=0, step=3):
         a.spines["left"].set_visible(False), a.grid(False)
         a.text(1, .97, f"average {counts[m, b] @ net.c[m] / 256:+.2f}".replace("-", "\N{MINUS SIGN}"), transform=a.transAxes, ha="right", va="top", fontsize=7, color=INK)
         if m == 0:
-            a.set_title("c  the bitstrings it returned")
+            a.set_title("c  measured bitstrings")
         if m == net.members - 1:
             a.set_xlabel("64 bitstrings, by learned score", fontsize=7.5)
 
@@ -364,13 +364,13 @@ def evidence_figure(game=0, step=3):
     vx.set_yticks(range(n), [d["now"].uci(d["moves"][i]) for i in order[:n]], color=INK, fontsize=7.5)
     vx.invert_yaxis(), vx.grid(axis="y", visible=False), vx.axvline(0, color=SOFT, lw=.8)
     vx.set_title(f"d  value of the best {n} of {len(v)} moves"), vx.set_xlabel("bars: measured; ticks: exact")
-    gx, rows = fig.add_subplot(low[1]), [("nothing removed", "trained circuit"), ("no CZ gates", "CZ gates removed"), ("measured after\nevery layer", "measured after every layer"), ("random bits", "coin flips for bits")]
+    gx, rows = fig.add_subplot(low[1]), [("coherent circuit", "trained circuit"), ("no CZ gates", "CZ gates removed"), ("dephased", "measured after every layer"), ("random bits", "coin flips for bits")]
     for i, (label, key) in enumerate(rows):
         g = ev["games"][key]
         gx.barh(i, g["score"], height=.62, color=BLUE if i == 0 else "#a9c9ee", xerr=g["ci"], error_kw=dict(ecolor=INK, elinewidth=1))
         gx.text(g["score"] + g["ci"] + .03, i, f"{100 * g['score']:.0f} %", va="center", fontsize=7.5)
     gx.set_yticks(range(len(rows)), [r[0] for r in rows], color=INK), gx.invert_yaxis(), gx.grid(axis="y", visible=False)
-    gx.set(xlim=(0, 1.1), xticks=[0, .5, 1]), gx.set_title("e  pull out a part"), gx.set_xlabel("score against two-ply search")
+    gx.set(xlim=(0, 1.1), xticks=[0, .5, 1]), gx.set_title("e  ablation of trained model"), gx.set_xlabel("score against two-ply search")
     save(fig, "shogi_evidence")
     macro("evDecisions", ev["decisions"]), macro("evRules", ev["by_rules"]), macro("evCircuit", ev["by_circuit"]), macro("evBits", f"{ev['bitstrings'] / 1e6:.2f}")
     macro("evCircuits", f"{ev['circuits']:,}"), macro("evMove", d["now"].uci(d["played"])), macro("evMoves", len(v))
@@ -386,7 +386,7 @@ def stream_figure():
     s = d["sampled"]
     x = [r["draws"] for r in s]
     fig, ax = plt.subplots(figsize=(4.4, 2.7))
-    for key, colour, label in (("frozen", ORANGE, "one draw for all shots"), ("fresh", BLUE, "every shot draws again")):
+    for key, colour, label in (("frozen", ORANGE, "draws shared by all shots"), ("fresh", BLUE, "new draws for every shot")):
         ax.loglog(x, [r[key] for r in s], marker="o", color=colour, label=label)
         slope = np.polyfit(np.log(x[-3:]), np.log([r[key] for r in s][-3:]), 1)[0]
         ax.annotate(f"slope {slope:.2f}", (x[-2], s[-2][key]), xytext=(4, 6), textcoords="offset points", color=INK, fontsize=8)
@@ -413,22 +413,22 @@ def learning_figure():
     ax.plot(range(n), elo, marker="o", color=BLUE)
     ax.annotate(f"{elo[0]:.0f}", (0, elo[0]), xytext=(8, -4), textcoords="offset points", va="center")
     ax.annotate(f"{elo[-1]:.0f}", (n - 1, elo[-1]), xytext=(0, 7), textcoords="offset points", ha="center")
-    for name, label in (("random", "random mover"), ("greedy", "greedy for material"), ("search 2", "search, 2 plies"), ("search 3", "search, 3 plies")):
+    for name, label in (("random", "random mover"), ("greedy", "greedy"), ("search 2", "search, 2 plies"), ("search 3", "search, 3 plies")):
         ax.axhline(lad["elo"][name], color=SOFT, lw=1, ls="--")
         ax.text(n - 0.72, lad["elo"][name], label, va="center", color=SOFT, fontsize=7.5)
     ax.set_xticks(range(n), [short(x) for x in lad["positions"]])
-    ax.set(title="Rating (Elo)", xlabel="self-play positions seen", ylim=(min(elo + [0]) - 60, max(max(elo), lad["elo"]["search 3"]) + 130))
+    ax.set(title="Rating (Elo)", xlabel="self-play positions", ylim=(min(elo + [0]) - 60, max(max(elo), lad["elo"]["search 3"]) + 130))
     players = [f"round {i}" for i in range(n)]
     at = [mat["players"][p] for p in players]
     y, w = [r["found"] for r in at], [r["won"] for r in at]
     fore = load("foresight")["snapshots"]
-    for key, colour, label in (("all", BLUE, "than another move"), ("checks", ORANGE, "check than another check")):
+    for key, colour, label in (("all", BLUE, "among all moves"), ("checks", ORANGE, "among checking moves")):
         bx.errorbar(range(n), [r[key]["score"] for r in fore], [r[key]["ci"] for r in fore], marker="o", color=colour, elinewidth=1, label=label)
     bx.axhline(.5, color=SOFT, lw=1, ls="--")
     bx.text(n - 1, .485, "chance", ha="right", va="top", color=SOFT, fontsize=7.5)
     bx.legend(loc="lower right", bbox_to_anchor=(1.02, .04), fontsize=7.5)
     bx.set_xticks(range(n), [short(x) for x in lad["positions"]])
-    bx.set(title="Mating move valued higher", xlabel="self-play positions seen", ylim=(0, 1.04))
+    bx.set(title="Probability that mate ranks higher", xlabel="self-play positions", ylim=(0, 1.04))
     bx.yaxis.set_major_formatter(matplotlib.ticker.PercentFormatter(1, 0))
     save(fig, "shogi_learning")
     first, last = log[0], log[-1]
@@ -441,9 +441,7 @@ def learning_figure():
     macro("mateValueStart", f"{at[0]['value_mate']:.2f}"), macro("mateValueEnd", f"{at[-1]['value_mate']:.2f}"), macro("mateN", mat["positions"])
     three, two = mat["players"]["search 3"]["found"], mat["players"]["search 2"]["found"]
     macro("mateSearch", f"For comparison, the material searches two and three plies deep choose a mating move in {pct(two)} and {pct(three)} of the positions.")
-    macro("resultsSentence", f"In 1000 games each it scores {pct(last['random'], 1)} against the random mover, {pct(last['greedy'], 1)} against the greedy one, "
-          f"{pct(last['search 2'], 1)} against a two-ply and {pct(last['search 3'], 1)} against a three-ply material search; it started from {pct(first['random'], 1)}, "
-          f"{pct(first['greedy'], 1)}, {pct(first['search 2'], 1)} and {pct(first['search 3'], 1)}.")
+    macro("resultsSentence", f"In 1000 games per opponent the final snapshot scores {pct(last['random'], 1)} against the random mover, {pct(last['greedy'], 1)} against the greedy opponent, {pct(last['search 2'], 1)} against the two-ply search and {pct(last['search 3'], 1)} against the three-ply search. The corresponding initial scores are {pct(first['random'], 1)}, {pct(first['greedy'], 1)}, {pct(first['search 2'], 1)} and {pct(first['search 3'], 1)}.")
 
 
 def arms_figure():
@@ -453,17 +451,17 @@ def arms_figure():
         arms.setdefault(r["arm"], []).append(r["log"])
     final = lambda a, k="search 2": np.array([log[-1][k] for log in arms[a]])
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 3.1), gridspec_kw=dict(wspace=0.75))
-    shown = [("circuit", BLUE, "circuit"), ("dephased", ORANGE, "without coherence"), ("coin labels", AQUA, "random labels")]
+    shown = [("circuit", BLUE, "circuit"), ("dephased", ORANGE, "dephased"), ("coin labels", AQUA, "random labels")]
     for name, colour, label in shown:
         x = [m["positions"] for m in arms[name][0]]
         y = np.array([[m["search 2"] for m in log] for log in arms[name]])
         ax.fill_between(range(len(x)), y.min(0), y.max(0), color=colour, alpha=0.18, lw=0)
         ax.plot(range(len(x)), y.mean(0), marker="o", color=colour, label=label)
     ax.set_xticks(range(len(x)), [short(v) for v in x])
-    ax.set(title="Score against the two-ply search", xlabel="self-play positions seen", ylim=(0, 1))
+    ax.set(title="Score against the two-ply search", xlabel="self-play positions", ylim=(0, 1))
     ax.legend(loc="upper left")
     names = ["ensemble 4", "ensemble 2", "circuit", "no CZ", "dephased", "tanh layer", "linear", "8 qubits", "4 qubits", "2 qubits", "1 layer", "coin device", "coin labels"]
-    labels = {"circuit": "circuit (6 qubits, 3 layers)", "dephased": "without coherence", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "random bits", "coin labels": "random labels"}
+    labels = {"circuit": "circuit (6 qubits, 3 layers)", "dephased": "dephased", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "random bits", "coin labels": "random labels"}
     if DRAFT:
         names = [n for n in names if n in arms]
         macro("draftArms", ", ".join(f"{len(v)} for {k}" for k, v in arms.items()))
@@ -542,7 +540,7 @@ def device_figure():
     macro("devStart", pct(a["greedy"]["score"])), macro("devEnd", pct(b["greedy"]["score"]))
     macro("devCoinEnd", pct(c["greedy"]["score"])), macro("devStartTwo", pct(a["search 2"]["score"])), macro("devEndTwo", pct(b["search 2"]["score"]))
     macro("devFrom", f"{main['start']:,}".replace(",", "{,}")), macro("devUpdates", b["update"]), macro("devPerUpdate", f"{b['seconds'] / b['update']:.0f}")
-    macro("devControlSentence", f"With random bits in place of the QPU the same training ends at {pct(c['greedy']['score'])} and {pct(c['search 2']['score'])}.")
+    macro("devControlSentence", f"With random bits in place of the measurements the final scores are {pct(c['greedy']['score'])} and {pct(c['search 2']['score'])}.")
 
 
 def relearn_figure():
@@ -551,7 +549,7 @@ def relearn_figure():
     real, sims, coins = get("ibm_kingston")[0], get("sim1ibm_kingston"), get("coin")
     assert len(sims) == len(coins) == 3
     fig, axes = plt.subplots(1, 2, figsize=(6.8, 2.7), gridspec_kw=dict(wspace=0.12), sharey=True)
-    for ax, foe, title in zip(axes, ("random", "greedy"), ("Against the random mover", "Against the greedy player")):
+    for ax, foe, title in zip(axes, ("random", "greedy"), ("Against the random mover", "Against the greedy opponent")):
         for runs, style in ((coins, dict(color=SOFT, ls="--", lw=1.1, label="random bits")), (sims, dict(color=ORANGE, lw=1.1, label="simulated QPU"))):
             for k, run in enumerate(runs):
                 ax.plot([x["update"] for x in run["log"]], [x[foe]["score"] for x in run["log"]], **{**style, "label": style["label"] if k == 0 else None})
@@ -566,8 +564,7 @@ def relearn_figure():
     assert all(min(at(r, "greedy")[1:4]) < at(r, "greedy")[0] - .05 for r in [real] + sims)
     highs = sorted(max(at(r, "random")) for r in coins)
     assert highs[1] < .8 < highs[2] and max(max(at(r, "greedy")) for r in coins) < min(max(at(r, "greedy")) for r in [real] + sims) - .1
-    macro("relearnSentence", f"The curves are not smooth. On the QPU and in all three simulated runs the circuit first gets worse: the QPU run falls to {pct(min(g))} against the greedy player before it turns. It peaks at {pct(g[k])} after {10 * k} jobs; we report the end, as planned, and not the peak. "
-          f"One run on random bits climbs to {pct(highs[2])} against the random mover before it falls back, so that opponent alone would be a weak test. Against the greedy player no run on random bits ever gets beyond {pct(max(max(at(r, 'greedy')) for r in coins))}.")
+    macro("relearnSentence", f"The learning curves are not monotonic. In the hardware run and in all three simulated runs the score first decreases; on hardware it falls to {pct(min(g))} against the greedy opponent and reaches a maximum of {pct(g[k])} after {10 * k} jobs. One run with random bits temporarily reaches {pct(highs[2])} against the random mover, so that opponent alone does not provide a sensitive test. Against the greedy opponent no run with random bits exceeds {pct(max(max(at(r, 'greedy')) for r in coins))}.")
     assert end(real) > max(map(end, coins)) + .2 and min(map(end, sims)) > max(map(end, coins)) + .1
 
 
@@ -586,16 +583,16 @@ def quantum_figure():
     ax.plot([-lim, lim], [-lim, lim], color=SOFT, lw=1, ls="--")
     ax.axhline(0, color=ORANGE, lw=1.6)
     ax.plot(x, y, "o", ms=1.6, color=BLUE, alpha=.25, mew=0, rasterized=True)
-    ax.text(.03, .97, "dashed: the full circuit", transform=ax.transAxes, va="top", color=SOFT, fontsize=7.5)
-    ax.text(-lim * .97, .012, "without coherence: 0", ha="left", va="bottom", color=INK, fontsize=7.5, bbox=dict(fc="white", ec="none", pad=1, alpha=.85))
-    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="slope in theory", ylabel="slope measured on the QPU", title="Slopes by the $R_Z$ angles")
+    ax.text(.03, .97, "dashed: coherent circuit", transform=ax.transAxes, va="top", color=SOFT, fontsize=7.5)
+    ax.text(-lim * .97, .012, "dephased model: 0", ha="left", va="bottom", color=INK, fontsize=7.5, bbox=dict(fc="white", ec="none", pad=1, alpha=.85))
+    ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="theoretical derivative", ylabel="measured derivative", title="Derivatives with respect to $R_Z$ angles")
     order = np.argsort(w["theory"])
     k = np.arange(len(order))
     bx.axhline(0, color=INK, lw=1)
-    bx.plot(k, np.array(w["theory"])[order], color=SOFT, lw=1.2, ls="--", label="theory, full circuit")
+    bx.plot(k, np.array(w["theory"])[order], color=SOFT, lw=1.2, ls="--", label="theory")
     for key, colour, label in (("intact", BLUE, "ibm_kingston"), ("without CZ", ORANGE, "ibm_kingston, no CZ")):
         bx.errorbar(k, np.array(w[key]["mean"])[order], np.array(w[key]["error"])[order], fmt="o", ms=2.6, color=colour, elinewidth=.8, label=label)
-    bx.set(xlabel="game circuits, sorted by theory", ylabel="mean of the witness", title="Below zero means entangled", ylim=(-.5, 1.05), xticks=[])
+    bx.set(xlabel="circuits, sorted by theoretical value", ylabel="witness expectation value", title="Entanglement witness", ylim=(-.5, 1.05), xticks=[])
     bx.legend(loc="upper left", fontsize=7, ncol=1)
     save(fig, "shogi_quantum")
     g, t, sl = q["games"], q["training"]["all"], q["training"]["slopes"]
@@ -624,7 +621,7 @@ def memory_figure():
     data = [json.loads(x) for x in (R / "shogi_memory.jsonl").read_text().splitlines()]
     got = lambda stage, **k: [d for d in data if d["stage"] == stage and all(d[x] == y for x, y in k.items())]
     models, sizes = ("qubits", "bits", "bits+", "coins"), (1, 2, 3, 4, 6)
-    names, colours = {"qubits": "qubits", "bits": "bits", "bits+": "bits, deeper circuit", "coins": "independent coins"}, dict(zip(models, (BLUE, ORANGE, AQUA, SOFT)))
+    names, colours = {"qubits": "qubits", "bits": "bits", "bits+": "bits, deeper", "coins": "product"}, dict(zip(models, (BLUE, ORANGE, AQUA, SOFT)))
     rms = {(m, n): [d["rms"] for d in got("confirm", model=m, n=n)] for m in models for n in sizes}
     assert all(len(x) == 8 for x in rms.values())
     fig, (a, b) = plt.subplots(1, 2, figsize=(7.4, 2.7), gridspec_kw=dict(width_ratios=(1.25, 1), wspace=.28))
@@ -633,7 +630,7 @@ def memory_figure():
         a.plot([n + shift[m] for n in sizes], [np.mean(rms[m, n]) for n in sizes], color=colours[m], marker="osD^"[models.index(m)], label=names[m], lw=1.6, ms=4.5)
         for n in sizes:
             a.plot([n + shift[m]] * 8, rms[m, n], ".", color=colours[m], ms=3, alpha=.45)
-    a.set(xticks=sizes, xlabel="units kept", ylabel="r.m.s. error of a move's value", title="What the memory still knows about the board")
+    a.set(xticks=sizes, xlabel="memory units $n$", ylabel="r.m.s. error of move value", title="Regression error")
     a.legend(handles=a.get_legend_handles_labels()[0][::-1], fontsize=7.5)
     duel = {n: [d["duel"] for d in got("games", n=n)] for n in sizes}
     assert all(len(x) == 8 for x in duel.values())
@@ -643,7 +640,7 @@ def memory_figure():
         b.annotate(f"{100 * np.mean(duel[n]):.1f}%", (n, max(duel[n])), (0, 5), textcoords="offset points", ha="center", fontsize=7.5, color=INK)
     b.axhline(.5, color=INK, lw=.8, ls=(0, (4, 3)))
     b.margins(y=.16)
-    b.set(xticks=sizes, xlabel="units kept", ylabel="score of the qubits", title="Qubits against the best classical memory")
+    b.set(xticks=sizes, xlabel="memory units $n$", ylabel="score of the qubits", title="Games against best classical memory")
     save(fig, "shogi_memory")
     rows = []
     word = {1: "One", 2: "Two", 3: "Three", 4: "Four", 6: "Six"}
@@ -671,14 +668,14 @@ def hardware_figure():
     lim = 1.05 * max(abs(ex).max(), abs(me).max())
     ax.plot([-lim, lim], [-lim, lim], color=SOFT, lw=1, ls="--")
     ax.plot(ex, me, "o", ms=3, color=BLUE, alpha=0.55, mew=0)
-    ax.text(0.03, 0.97, "dashed: perfect agreement", transform=ax.transAxes, va="top", color=SOFT, fontsize=7.5)
+    ax.text(0.03, 0.97, "dashed: identity", transform=ax.transAxes, va="top", color=SOFT, fontsize=7.5)
     ax.set(xlim=(-lim, lim), ylim=(-lim, lim), xlabel="exact value of the circuit", ylabel="measured value", title=f"One job on {main}")
     for c, colour in zip(chips, (BLUE, ORANGE)):
         x = [r["fold"] for r in real[c]]
         bx.plot(x, [r["slope"] for r in real[c]], "o-", color=colour, label=f"{c}")
         bx.plot(x, [r["slope"] for r in sim[c]], "s--", color=colour, mfc="white", lw=1.2, label=f"{c}, simulated")
     bx.set_xticks(x)
-    bx.set(xlabel="CZ gates in place of each CZ", ylabel="slope, measured against exact", ylim=(0, 1.08), title="How much of the signal is left")
+    bx.set(xlabel="CZ gates per CZ of the circuit", ylabel="slope of measured vs. exact", ylim=(0, 1.08), title="Signal attenuation")
     bx.legend(loc="lower left", fontsize=7.5)
     save(fig, "shogi_hardware")
     names = {f"hw{'Real' if d is real else 'Sim'}": d for d in (real, sim)}
@@ -752,9 +749,9 @@ def engine_table():
     d = load("fairy")
     skills = sorted({r["skill"] for r in d})
     at = {(r["player"], r["skill"]): r for r in d}
-    names = [("random mover", "Random mover"), ("search 2", "Two-ply material search"), ("untrained", "Untrained circuit"), ("early", "Early snapshot"),
-             ("half-way", "Middle snapshot"), ("trained", "Trained circuit"), ("trained, Heron noise", "\\quad with Heron noise, 256 shots"),
-             ("trained, two plies", "\\quad looking two plies ahead")]
+    names = [("random mover", "Random mover"), ("search 2", "Two-ply material search"), ("untrained", "Untrained ensemble"), ("early", "Early snapshot"),
+             ("half-way", "Middle snapshot"), ("trained", "Trained ensemble"), ("trained, Heron noise", "\\quad with Heron noise, 256 shots"),
+             ("trained, two plies", "\\quad with two-ply lookahead")]
     (ROOT / "paper/shogi_engine.tex").write_text("".join(
         label + "".join(f" & {100 * at[n, k]['score']:.0f}" for k in skills) + "\\\\\n" for n, label in names))
     macro("engineGames", d[0]["games"]), macro("engineCi", f"{100 * max(r['ci'] for r in d):.0f}")
@@ -800,20 +797,18 @@ def sentences():
     macro("exactGames", f"{sum(g for _, g in same):,}"), macro("exactPool", pct(sum(x * g for x, g in same) / sum(g for _, g in same)))
     macro("exactList", ", ".join(pct(x) for x, _ in same[:-1]) + " and " + pct(same[-1][0]))
     assert s(n[1]) > .75 and s(n[10]) > .75 and s(n[100]) < .1
-    macro("noiseSentence", f"Between no noise and ten times the noise of a Heron the score against the two-ply search moves from {pct(s(n[0]))} to {pct(s(n[10]))}, each $\\pm$ 4. The first number is a lucky one: over all our matches the player without noise averages {MACROS['exactPool']}. So this much noise costs a few points at most. "
-          f"At thirty times it is {pct(s(n[30]))}, and at a hundred times the player falls to {pct(s(n[100]))}, no better than with random bits.")
+    macro("noiseSentence", f"With the error rates of a Heron QPU scaled by factors from 0 to 10, the score against the two-ply search decreases from {pct(s(n[0]))} to {pct(s(n[10]))}, each $\\pm$ 4. The {pct(s(n[0]))} result reflects sampling variance, since the noiseless ensemble averages {MACROS['exactPool']} over all matches. Noise in this range therefore costs at most a few percentage points. At a factor of 30 the score is {pct(s(n[30]))}, and at a factor of 100 it is {pct(s(n[100]))}, comparable to random bits.")
     assert abs(s(k[64]) - s(k[1024])) < .08
-    macro("shotsSentence", f"The right panel shows that few shots suffice for play. With 4 per circuit the player scores {pct(s(k[4]))} against the search, with 64 it scores {pct(s(k[64]))}, and with 1024 {pct(s(k[1024]))}.")
+    macro("shotsSentence", f"The score against the two-ply search is {pct(s(k[4]))} with 4 shots per circuit, {pct(s(k[64]))} with 64 and {pct(s(k[1024]))} with 1024, so additional shots beyond about 64 do not improve play measurably.")
     r = load("replies")
-    macro("replySentence", f"In simulation this second look pays: the two-ply player takes {pct(r['one ply']['score'])} of the points from the one-ply player, and {pct(r['search 3']['score'])} from the three-ply search.")
+    macro("replySentence", f"In simulation, this two-ply lookahead scores {pct(r['one ply']['score'])} against the same ensemble with one-ply lookahead and {pct(r['search 3']['score'])} against the three-ply search.")
     o = [x["score"] for x in load("openings")]
-    macro("openingsSentence", f"Strength depends somewhat on how a game begins: against the two-ply search the player scores between {pct(min(o))} and {pct(max(o))} when games start after 0 to 12 random plies.")
-    macro("fairySentence", f"At full strength the engine wins most games, and the trained circuit still takes {MACROS['engineTopAfter']} of the points.")
+    macro("openingsSentence", f"The score against the two-ply search varies between {pct(min(o))} and {pct(max(o))} for games that start after 0 to 12 random plies.")
+    macro("fairySentence", f"At level 20 the ensemble scores {MACROS['engineTopAfter']}.")
     macro("trainMinutes", 35)
     M = MACROS
-    macro("hwValuesSentence", f"With {M['hwShots']} shots per circuit the measured values follow the exact ones with correlation {M['hwRealCorr']} and slope {M['hwRealSlope']}. The typical error is {M['hwRealRms']}. Shot noise alone would give {M['hwRealShotNoise']}; "
-          f"the machine adds the rest. The simulator predicts {M['hwSimRms']}, so the real QPU is somewhat worse than its calibration suggests. With every CZ replaced by five the slope drops to {M['hwRealSlopeFive']}, simulated {M['hwSimSlopeFive']}.")
-    macro("hwGamesSentence", f"It scored {M['hwRealScore']} $\\pm$ {M['hwRealScoreCi']}, and the simulated player {M['hwSimScore']} $\\pm$ {M['hwSimScoreCi']}. In {M['hwRealSame']} of {M['hwDecisions']} decisions the QPU chose the same move as exact arithmetic, and where it did not, it gave away little.")
+    macro("hwValuesSentence", f"With {M['hwShots']} shots per circuit the measured values have a correlation of {M['hwRealCorr']} with the exact ones and a slope of {M['hwRealSlope']}. The r.m.s.\\ error is {M['hwRealRms']}, compared with {M['hwRealShotNoise']} expected from shot noise alone and {M['hwSimRms']} predicted by the simulation. When every CZ gate is replaced by five, the slope decreases to {M['hwRealSlopeFive']}, compared with {M['hwSimSlopeFive']} in simulation.")
+    macro("hwGamesSentence", f"It scored {M['hwRealScore']} $\\pm$ {M['hwRealScoreCi']}, compared with {M['hwSimScore']} $\\pm$ {M['hwSimScoreCi']} in simulation. The selected move agrees with that of the exact ensemble in {M['hwRealSame']} of {M['hwDecisions']} decisions, and the average value loss is {M['hwRealRegret']} per move.")
     if MACROS["hwDuel"] == PENDING:
         macro("hwLearnSentence", PENDING)
     else:
@@ -824,9 +819,7 @@ def sentences():
         assert min(l["after"][k]["score"] for k in ("random", "greedy")) > .6 and l["after"]["greedy"]["score"] > l["before"]["greedy"]["score"] + .2
         assert engine["ibm_kingston"]["score"] - engine["ibm_kingston"]["ci"] > max(kin["coin"] + kin["before"]) and s(l["after"]) < .1
         assert min(kin["sim1ibm_kingston"]) < engine["ibm_kingston"]["score"] < max(kin["sim1ibm_kingston"])
-        macro("hwLearnSentence", f"It is not enough: with random bits the score against the greedy player stays where it was or falls, {M['hwCoinGreedy']}. The circuit that learned on the QPU goes from {M['hwBeforeGreedy']} to {M['hwAfterGreedy']} against the greedy player and from {M['hwBeforeRandom']} to {M['hwAfterRandom']} against the random mover. "
-              f"Against its untrained self it scores {M['hwDuel']}, and against Fairy-Stockfish at its weakest level {M['engineChipAfter']}, up from {M['engineChipBefore']}. Three simulated runs end in the same region and spread widely, so one real run cannot tell the machine from its simulation. "
-              f"It is still a beginner: the two-ply search, which gave away {pct(s(l['before']))} before, gives away {pct(s(l['after']))}.")
+        macro("hwLearnSentence", f"With random bits the score against the greedy opponent ends at {M['hwCoinGreedy']}, no higher than its initial value of {M['hwBeforeGreedy']}. The QPU-trained circuit improves from {M['hwBeforeGreedy']} to {M['hwAfterGreedy']} against the greedy opponent and from {M['hwBeforeRandom']} to {M['hwAfterRandom']} against the random mover. It scores {M['hwDuel']} against the untrained circuit and {M['engineChipAfter']} against Fairy-Stockfish at level $-20$, up from {M['engineChipBefore']}. The three simulated runs vary widely (Table~\\ref{{tab:hw}}). The hardware result lies slightly above their range against the greedy opponent and within it against the other opponents, and a single hardware run does not permit a comparison between the QPU and its simulation. The absolute playing strength remains low: the circuit scores {pct(s(l['after']))} against the two-ply search, compared with {pct(s(l['before']))} before training.")
     arms = {}
     for line in (R / "shogi_arms.jsonl").read_text().splitlines():
         x = json.loads(line)
@@ -835,10 +828,9 @@ def sentences():
     assert min(arms["linear"] + arms["tanh layer"]) > max(arms["circuit"]) and min(arms["1 layer"]) > max(arms["circuit"])
     assert min(arms["no CZ"]) < max(arms["circuit"]) and all(min(arms[a]) < max(arms["circuit"]) for a in ("2 qubits", "4 qubits", "8 qubits", "ensemble 2", "ensemble 4"))
     assert min(arms["dephased"]) > max(arms["circuit"])
-    macro("entangleSentence", f"The circuit scores {say('circuit')}; the numbers in brackets are the single runs. Without CZ gates it scores {say('no CZ')}, a difference that three runs cannot tell from chance. Without coherence, when each qubit is only a classical bit flipped with learned odds, it scores {say('dephased')}. "
-          f"A small neural network, with one tanh layer in place of the circuit and the same table, scores {say('tanh layer')}, and a linear function of the table {say('linear')}. Every run of these three classical models ends ahead of every run of the circuit. The skill is in the table and in the self-play.")
-    macro("sizeSentence", f"Two qubits score {say('2 qubits')}, four {say('4 qubits')} and eight {say('8 qubits')}, all within the spread of the runs. One layer instead of three scores {say('1 layer')}, better than any run with three. Bigger circuits do not play better here.")
-    macro("ensembleSentence", f"Two circuits that vote score {say('ensemble 2')} and four score {say('ensemble 4')}, no clear gain over one at this length of training.")
+    macro("entangleSentence", f"The coherent circuit scores {say('circuit')}, where the numbers in parentheses are the individual runs. Without CZ gates the score is {say('no CZ')}, a difference that is not significant with three runs. The dephased model, in which each qubit reduces to a classical bit with learned flip probabilities, scores {say('dephased')}. A neural network with one tanh layer in place of the circuit and the same input table scores {say('tanh layer')}, and a linear function of the features {say('linear')}. Every run of these three classical models outperforms every run of the coherent circuit.")
+    macro("sizeSentence", f"Circuits with two, four and eight qubits score {say('2 qubits')}, {say('4 qubits')} and {say('8 qubits')}, which is within the variation between runs. A circuit with one layer scores {say('1 layer')}, higher than any run with three layers. Larger circuits do not improve play at these settings.")
+    macro("ensembleSentence", f"Ensembles of two and four circuits score {say('ensemble 2')} and {say('ensemble 4')}, which is not a clear improvement over a single circuit at this training length.")
     if DRAFT:
         macro("pending", r"\textcolor{red}{[pending]}")
 

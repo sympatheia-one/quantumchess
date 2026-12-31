@@ -22,7 +22,7 @@
 \newcommand{\designFew}{26 to 30\%}
 \newcommand{\designMany}{77 to 83\%}
 \newcommand{\devCoinEnd}{53\%}
-\newcommand{\devControlSentence}{With random bits in place of the QPU the same training ends at 53\% and 5\%.}
+\newcommand{\devControlSentence}{With random bits in place of the measurements the final scores are 53\% and 5\%.}
 \newcommand{\devEnd}{92\%}
 \newcommand{\devEndTwo}{28\%}
 \newcommand{\devFrom}{25{,}600}
@@ -41,9 +41,9 @@
 \newcommand{\engineSim}{37 to 66\%}
 \newcommand{\engineZeroAfter}{52\%}
 \newcommand{\engineZeroBefore}{0\%}
-\newcommand{\ensembleSentence}{Two circuits that vote score 37\% (31, 45, 36) and four score 46\% (45, 43, 50), no clear gain over one at this length of training.}
+\newcommand{\ensembleSentence}{Ensembles of two and four circuits score 37\% (31, 45, 36) and 46\% (45, 43, 50), which is not a clear improvement over a single circuit at this training length.}
 \newcommand{\entMean}{0.39}
-\newcommand{\entangleSentence}{The circuit scores 40\% (35, 38, 48); the numbers in brackets are the single runs. Without CZ gates it scores 44\% (50, 37, 44), a difference that three runs cannot tell from chance. Without coherence, when each qubit is only a classical bit flipped with learned odds, it scores 52\% (49, 52, 56). A small neural network, with one tanh layer in place of the circuit and the same table, scores 54\% (55, 55, 53), and a linear function of the table 53\% (50, 53, 57). Every run of these three classical models ends ahead of every run of the circuit. The skill is in the table and in the self-play.}
+\newcommand{\entangleSentence}{The coherent circuit scores 40\% (35, 38, 48), where the numbers in parentheses are the individual runs. Without CZ gates the score is 44\% (50, 37, 44), a difference that is not significant with three runs. The dephased model, in which each qubit reduces to a classical bit with learned flip probabilities, scores 52\% (49, 52, 56). A neural network with one tanh layer in place of the circuit and the same input table scores 54\% (55, 55, 53), and a linear function of the features 53\% (50, 53, 57). Every run of these three classical models outperforms every run of the coherent circuit.}
 \newcommand{\evBits}{5.35}
 \newcommand{\evCircuit}{188}
 \newcommand{\evCircuits}{20{,}900}
@@ -64,7 +64,7 @@
 \newcommand{\expErr}{{-14}}
 \newcommand{\expSteps}{3{,}000}
 \newcommand{\expTypical}{0.0001}
-\newcommand{\fairySentence}{At full strength the engine wins most games, and the trained circuit still takes 9\% of the points.}
+\newcommand{\fairySentence}{At level 20 the ensemble scores 9\%.}
 \newcommand{\faultProb}{0.072}
 \newcommand{\foreCheckEnd}{75\%}
 \newcommand{\foreCheckPeak}{79\%}
@@ -90,10 +90,10 @@
 \newcommand{\hwDecisions}{192}
 \newcommand{\hwDuel}{73\%}
 \newcommand{\hwGames}{20}
-\newcommand{\hwGamesSentence}{It scored 85\% $\pm$ 15, and the simulated player 85\% $\pm$ 15. In 77\% of 192 decisions the QPU chose the same move as exact arithmetic, and where it did not, it gave away little.}
+\newcommand{\hwGamesSentence}{It scored 85\% $\pm$ 15, compared with 85\% $\pm$ 15 in simulation. The selected move agrees with that of the exact ensemble in 77\% of 192 decisions, and the average value loss is 0.008 per move.}
 \newcommand{\hwLearnMinutes}{30}
 \newcommand{\hwLearnPositions}{960}
-\newcommand{\hwLearnSentence}{It is not enough: with random bits the score against the greedy player stays where it was or falls, 27 to 36\%. The circuit that learned on the QPU goes from 36\% to 65\% against the greedy player and from 75\% to 92\% against the random mover. Against its untrained self it scores 73\%, and against Fairy-Stockfish at its weakest level 57\%, up from 21\%. Three simulated runs end in the same region and spread widely, so one real run cannot tell the machine from its simulation. It is still a beginner: the two-ply search, which gave away 1\% before, gives away 6\%.}
+\newcommand{\hwLearnSentence}{With random bits the score against the greedy opponent ends at 27 to 36\%, no higher than its initial value of 36\%. The QPU-trained circuit improves from 36\% to 65\% against the greedy opponent and from 75\% to 92\% against the random mover. It scores 73\% against the untrained circuit and 57\% against Fairy-Stockfish at level $-20$, up from 21\%. The three simulated runs vary widely (Table~\ref{tab:hw}). The hardware result lies slightly above their range against the greedy opponent and within it against the other opponents, and a single hardware run does not permit a comparison between the QPU and its simulation. The absolute playing strength remains low: the circuit scores 6\% against the two-ply search, compared with 1\% before training.}
 \newcommand{\hwLearnShots}{1024}
 \newcommand{\hwPredicted}{14.5}
 \newcommand{\hwRealCorr}{0.997}
@@ -116,7 +116,7 @@
 \newcommand{\hwSimSeeds}{three}
 \newcommand{\hwSimSlope}{0.96}
 \newcommand{\hwUpdates}{120}
-\newcommand{\hwValuesSentence}{With 1024 shots per circuit the measured values follow the exact ones with correlation 0.997 and slope 0.95. The typical error is 0.041. Shot noise alone would give 0.025; the machine adds the rest. The simulator predicts 0.032, so the real QPU is somewhat worse than its calibration suggests. With every CZ replaced by five the slope drops to 0.89, simulated 0.92.}
+\newcommand{\hwValuesSentence}{With 1024 shots per circuit the measured values have a correlation of 0.997 with the exact ones and a slope of 0.95. The r.m.s.\ error is 0.041, compared with 0.025 expected from shot noise alone and 0.032 predicted by the simulation. When every CZ gate is replaced by five, the slope decreases to 0.89, compared with 0.92 in simulation.}
 \newcommand{\lookFive}{30\%}
 \newcommand{\lookTen}{28\%}
 \newcommand{\lookThree}{48\%}
@@ -137,11 +137,11 @@
 \newcommand{\nParams}{84{,}946}
 \newcommand{\nPositions}{5.1 million}
 \newcommand{\noiseOne}{83\%}
-\newcommand{\noiseSentence}{Between no noise and ten times the noise of a Heron the score against the two-ply search moves from 88\% to 82\%, each $\pm$ 4. The first number is a lucky one: over all our matches the player without noise averages 84\%. So this much noise costs a few points at most. At thirty times it is 80\%, and at a hundred times the player falls to 3\%, no better than with random bits.}
+\newcommand{\noiseSentence}{With the error rates of a Heron QPU scaled by factors from 0 to 10, the score against the two-ply search decreases from 88\% to 82\%, each $\pm$ 4. The 88\% result reflects sampling variance, since the noiseless ensemble averages 84\% over all matches. Noise in this range therefore costs at most a few percentage points. At a factor of 30 the score is 80\%, and at a factor of 100 it is 3\%, comparable to random bits.}
 \newcommand{\oneFive}{11\%}
 \newcommand{\oneTen}{13\%}
 \newcommand{\oneTwenty}{8\%}
-\newcommand{\openingsSentence}{Strength depends somewhat on how a game begins: against the two-ply search the player scores between 76\% and 94\% when games start after 0 to 12 random plies.}
+\newcommand{\openingsSentence}{The score against the two-ply search varies between 76\% and 94\% for games that start after 0 to 12 random plies.}
 \newcommand{\orAnswers}{14.7}
 \newcommand{\orBishopControls}{20}
 \newcommand{\orBishopCz}{222}
@@ -169,21 +169,21 @@
 \newcommand{\qRzNoise}{0.009}
 \newcommand{\qRzNumber}{17{,}136}
 \newcommand{\qRzRms}{0.033}
-\newcommand{\relearnSentence}{The curves are not smooth. On the QPU and in all three simulated runs the circuit first gets worse: the QPU run falls to 24\% against the greedy player before it turns. It peaks at 72\% after 70 jobs; we report the end, as planned, and not the peak. One run on random bits climbs to 85\% against the random mover before it falls back, so that opponent alone would be a weak test. Against the greedy player no run on random bits ever gets beyond 41\%.}
+\newcommand{\relearnSentence}{The learning curves are not monotonic. In the hardware run and in all three simulated runs the score first decreases; on hardware it falls to 24\% against the greedy opponent and reaches a maximum of 72\% after 70 jobs. One run with random bits temporarily reaches 85\% against the random mover, so that opponent alone does not provide a sensitive test. Against the greedy opponent no run with random bits exceeds 41\%.}
 \newcommand{\replayBest}{47\%}
 \newcommand{\replayMean}{39\%}
 \newcommand{\replayReal}{65\%}
 \newcommand{\replayRuns}{20}
-\newcommand{\replySentence}{In simulation this second look pays: the two-ply player takes 72\% of the points from the one-ply player, and 73\% from the three-ply search.}
-\newcommand{\resultsSentence}{In 1000 games each it scores 99.8\% against the random mover, 99.8\% against the greedy one, 84.2\% against a two-ply and 53.3\% against a three-ply material search; it started from 72.6\%, 35.8\%, 2.8\% and 0.9\%.}
+\newcommand{\replySentence}{In simulation, this two-ply lookahead scores 72\% against the same ensemble with one-ply lookahead and 73\% against the three-ply search.}
+\newcommand{\resultsSentence}{In 1000 games per opponent the final snapshot scores 99.8\% against the random mover, 99.8\% against the greedy opponent, 84.2\% against the two-ply search and 53.3\% against the three-ply search. The corresponding initial scores are 72.6\%, 35.8\%, 2.8\% and 0.9\%.}
 \newcommand{\sRandomStart}{73\%}
 \newcommand{\sTwoEnd}{84\%}
 \newcommand{\sTwoStart}{3\%}
 \newcommand{\shotCost}{3.6}
-\newcommand{\shotsSentence}{The right panel shows that few shots suffice for play. With 4 per circuit the player scores 38\% against the search, with 64 it scores 80\%, and with 1024 85\%.}
+\newcommand{\shotsSentence}{The score against the two-ply search is 38\% with 4 shots per circuit, 80\% with 64 and 85\% with 1024, so additional shots beyond about 64 do not improve play measurably.}
 \newcommand{\simEngineCi}{11}
 \newcommand{\simEngineScore}{50\%}
-\newcommand{\sizeSentence}{Two qubits score 43\% (52, 41, 35), four 43\% (40, 49, 41) and eight 38\% (44, 32, 38), all within the spread of the runs. One layer instead of three scores 53\% (50, 55, 55), better than any run with three. Bigger circuits do not play better here.}
+\newcommand{\sizeSentence}{Circuits with two, four and eight qubits score 43\% (52, 41, 35), 43\% (40, 49, 41) and 38\% (44, 32, 38), which is within the variation between runs. A circuit with one layer scores 53\% (50, 55, 55), higher than any run with three layers. Larger circuits do not improve play at these settings.}
 \newcommand{\slopeOne}{0.98}
 \newcommand{\slopeTen}{0.78}
 \newcommand{\streamLoose}{60}
