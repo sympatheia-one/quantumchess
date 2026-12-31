@@ -139,3 +139,5 @@
 {"stage": "tune", "model": "piece", "seed": 21, "lr": 0.008, "layers": 1, "spread": 0.05, "positions": 640000, "loss": 0.019748828367328934, "score": 0.354375, "score3": null}
 {"stage": "tune", "model": "bits", "seed": 21, "lr": 0.002, "layers": 3, "spread": 0.05, "positions": 640000, "loss": 0.020616414968396085, "score": 0.42375, "score3": null}
 {"stage": "tune", "model": "piece", "seed": 21, "lr": 0.008, "layers": 1, "spread": 0.3, "positions": 640000, "loss": 0.01966888815421474, "score": 0.355, "score3": null}
+{"stage": "tune", "model": "bits", "seed": 21, "lr": 0.004, "layers": 1, "spread": 0.05, "positions": 640000, "loss": 0.017159864682312197, "score": 0.41875, "score3": null}
+{"stage": "tune", "model": "bits", "seed": 21, "lr": 0.004, "layers": 1, "spread": 0.3, "positions": 640000, "loss": 0.016920767680611393, "score": 0.420625, "score3": null}
