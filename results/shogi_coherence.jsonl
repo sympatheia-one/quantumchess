@@ -25,3 +25,10 @@
 {"stage": "tune", "model": "bits", "seed": 20, "lr": 0.002, "layers": 1, "spread": 0.05, "positions": 640000, "loss": 0.019339594221588135, "score": 0.440625, "score3": null}
 {"stage": "tune", "model": "circuit", "seed": 20, "lr": 0.004, "layers": 1, "spread": 0.05, "positions": 640000, "loss": 0.015481635937532837, "score": 0.318125, "score3": null}
 {"stage": "tune", "model": "piece", "seed": 20, "lr": 0.002, "layers": 1, "spread": 0.3, "positions": 640000, "loss": 0.018955847539861202, "score": 0.34875, "score3": null}
+{"stage": "tune", "model": "layer", "seed": 20, "lr": 0.002, "layers": 3, "spread": 0.3, "positions": 640000, "loss": 0.015512505464805103, "score": 0.32625, "score3": null}
+{"stage": "tune", "model": "circuit", "seed": 20, "lr": 0.004, "layers": 1, "spread": 0.3, "positions": 640000, "loss": 0.015506787544472773, "score": 0.328125, "score3": null}
+{"stage": "tune", "model": "bits", "seed": 20, "lr": 0.002, "layers": 1, "spread": 0.3, "positions": 640000, "loss": 0.018382865245645013, "score": 0.469375, "score3": null}
+{"stage": "tune", "model": "layer", "seed": 20, "lr": 0.004, "layers": 1, "spread": 0.05, "positions": 640000, "loss": 0.015281935951565713, "score": 0.3325, "score3": null}
+{"stage": "tune", "model": "circuit", "seed": 20, "lr": 0.004, "layers": 3, "spread": 0.05, "positions": 640000, "loss": 0.01724998738057772, "score": 0.18, "score3": null}
+{"stage": "tune", "model": "piece", "seed": 20, "lr": 0.002, "layers": 3, "spread": 0.05, "positions": 640000, "loss": 0.017656650813476338, "score": 0.413125, "score3": null}
+{"stage": "tune", "model": "layer", "seed": 20, "lr": 0.004, "layers": 1, "spread": 0.3, "positions": 640000, "loss": 0.015923367024806977, "score": 0.38875, "score3": null}
