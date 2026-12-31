@@ -389,13 +389,13 @@ def stream_figure():
     for key, colour, label in (("frozen", ORANGE, "draws shared by all shots"), ("fresh", BLUE, "new draws for every shot")):
         ax.loglog(x, [r[key] for r in s], marker="o", color=colour, label=label)
         slope = np.polyfit(np.log(x[-3:]), np.log([r[key] for r in s][-3:]), 1)[0]
-        ax.annotate(f"slope {slope:.2f}", (x[-2], s[-2][key]), xytext=(4, 6), textcoords="offset points", color=INK, fontsize=8)
+        ax.annotate(f"slope {slope:.2f}", (x[-1], s[-1][key]), xytext=(7, -3), textcoords="offset points", color=INK, fontsize=8, annotation_clip=False)
         macro(f"slope{key.capitalize()}", f"{slope:.2f}")
     ax.loglog(x, [r["bound"] for r in s], color=SOFT, ls="--", lw=1.2, label="bound of the theorem")
     ax.set_xticks(x, x)
     ax.minorticks_off()
     ax.set(xlabel="random draws $T$ per angle", ylabel="error of the value")
-    ax.legend(loc="upper right")
+    ax.legend(loc="upper right"), ax.set_ylim(top=2e4)
     save(fig, "shogi_stream")
     e = d["experience"]
     macro("streamLoose", f"{s[-1]['bound'] / s[-1]['fresh']:.0f}")
@@ -461,7 +461,7 @@ def arms_figure():
     ax.set(title="Score against the two-ply search", xlabel="self-play positions", ylim=(0, 1))
     ax.legend(loc="upper left")
     names = ["ensemble 4", "ensemble 2", "circuit", "no CZ", "dephased", "tanh layer", "linear", "8 qubits", "4 qubits", "2 qubits", "1 layer", "coin device", "coin labels"]
-    labels = {"circuit": "circuit (6 qubits, 3 layers)", "dephased": "dephased", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "random bits", "coin labels": "random labels"}
+    labels = {"circuit": "6 qubits, 3 layers", "dephased": "dephased", "ensemble 2": "2 circuits", "ensemble 4": "4 circuits", "coin device": "random bits", "coin labels": "random labels"}
     if DRAFT:
         names = [n for n in names if n in arms]
         macro("draftArms", ", ".join(f"{len(v)} for {k}" for k, v in arms.items()))
