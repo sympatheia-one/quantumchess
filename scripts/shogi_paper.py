@@ -32,7 +32,7 @@ BLUE, ORANGE, AQUA, INK, SOFT, RULE = "#257de0", "#f47230", "#00b894", "#191919"
 plt.rcParams.update({"font.size": 8.5, "axes.spines.top": False, "axes.spines.right": False, "axes.edgecolor": SOFT,
                      "axes.labelcolor": INK, "xtick.color": SOFT, "ytick.color": SOFT, "axes.grid": True, "grid.color": RULE,
                      "grid.linewidth": 0.6, "axes.axisbelow": True, "legend.frameon": False, "lines.linewidth": 1.8,
-                     "lines.markersize": 5, "pdf.fonttype": 42, "axes.titlesize": 9, "axes.titlelocation": "left"})
+                     "lines.markersize": 5, "pdf.fonttype": 3, "axes.titlesize": 9, "axes.titlelocation": "left"})
 MACROS, DRAFT = {}, "--draft" in sys.argv
 LEARN = "8x8x1024x120"                                      # games, gradients, shots, updates of the training on a QPU
 PENDING = r"\pending{}"
