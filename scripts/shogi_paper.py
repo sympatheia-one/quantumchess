@@ -191,7 +191,7 @@ def oracle_figure():
         a.axis("off")
     # a: registers against blocks
     wires = [("move", 11, "from, to, promote"), ("position", 110, "25 squares, king, hand"), ("piece, taken", 8, "moved and captured"), ("rays", 8, "one per direction"),
-             ("count, hit", 5, "replies to a pawn drop"), ("possible", 1, ""), ("pawn mate", 1, ""), ("legal", 1, "output")]
+             ("count, hit", 5, "replies to a pawn drop"), ("pseudo", 1, "pseudo-legal"), ("mate", 1, "by a pawn drop"), ("legal", 1, "output")]
     ys = [len(wires) - i for i in range(len(wires))]
     top.set(xlim=(-3.1, 12.3), ylim=(-.4, 10.5))
     top.text(-3.05, 10.25, "a  complete circuit, 145 qubits", va="center", fontsize=9)
@@ -263,11 +263,11 @@ def oracle_figure():
     c2, a4, b3, a1, a5 = map(sq, ("c2", "a4", "b3", "a1", "a5"))
     assert p.board[c2] == B and Move(c2, a4, False) in p.legal_moves
     g, = gate("move possible", lambda c: value(c, o.frm) == c2 and value(c, o.to) == a4 and value(c, o.sq[c2]) == OWN[B])
-    draw(low[0], "b  bishop move from c2 to a4", g, [("move starts on c2", o.frm), ("move ends on a4", o.to), ("no promotion", [o.promo]), ("our bishop on c2", o.sq[c2]), ("b3 is empty", o.sq[b3]), ("not our piece on a4", [o.sq[a4][3]])], "possible")
+    draw(low[0], "b  bishop move from c2 to a4", g, [("move starts on c2", o.frm), ("move ends on a4", o.to), ("no promotion", [o.promo]), ("our bishop on c2", o.sq[c2]), ("b3 is empty", o.sq[b3]), ("not our piece on a4", [o.sq[a4][3]])], "pseudo")
     g, = gate("king attacked", lambda c: value(c, o.sq[a1]) == OWN[K] and value(c, o.sq[a5]) == ENEMY[ROOK])
     draw(low[1], "c  check by the rook on a5", g, [("our king on a1", o.sq[a1]), ("a2 is empty", o.sq[5]), ("a3 is empty", o.sq[10]), ("a4 is empty", o.sq[15]), ("their rook on a5", o.sq[a5])], f"ray {label[g[2]][1] + 1}")
     g = o.gates[o.blocks["answer"][0]]
-    draw(low[2], "d  output gate", g, [("possible", [o.pseudo]), ("no pawn mate", [o.mate]), ("no check from\nany of the\n8 directions", o.rays)], "legal")
+    draw(low[2], "d  output gate", g, [("pseudo", [o.pseudo]), ("no mate", [o.mate]), ("no check from\nany of the\n8 directions", o.rays)], "legal")
     save(fig, "shogi_oracle")
     tof = lambda n: max(0, 2 * n - 3)
     macro("orMoveGates", f"{size['move possible']:,}"), macro("orAttackGates", f"{size['king attacked']:,}")
@@ -547,6 +547,8 @@ def noise_figure():
     p1, p2, g, lam, ro = heron_noise(1)
     idle = 1 - np.sqrt(1 - g) + g / 2 + lam / 2              # half the diamond distance of damping and dephasing from doing nothing, at most
     macro("faultProb", f"{24 * .75 * p1 + 15 * 15 / 16 * p2 + 18 * idle + 6 * ro:.3f}")
+    fault, t = float(MACROS["faultProb"]), np.sqrt(2 * np.log(2 * 35 / .05) / (256 * 4))
+    macro("boundFirst", f"{2 * (2 * fault + t):.2f}")
     net = primed()
     boards = [Position().push(m).push(k) for m in Position().legal_moves for k in Position().push(m).legal_moves[:6]]
     exact = net.values(boards)
@@ -559,6 +561,8 @@ def noise_figure():
                 v += out @ net.c[e] / net.members
             noisy.append(v)
         macro(f"slope{name}", f"{np.polyfit(exact, noisy, 1)[0]:.2f}")
+        if k == 1:
+            macro("boundSecond", f"{2 * t / np.polyfit(exact, noisy, 1)[0]:.2f}")
         macro(f"corr{name}", f"{np.corrcoef(exact, noisy)[0, 1]:.3f}")
     for r in noise:
         print("noise", r["noise"], {k: round(v["score"], 3) for k, v in r.items() if k != "noise"})
@@ -748,9 +752,11 @@ def hardware_figure():
     for tag, group in runs.items():
         v = [x["duel"]["score"] for x in group]
         macro(f"hw{tag}Duel", f"{100 * min(v):.0f} to {pct(max(v))}")
-    for tag, size in (("Many", "32x32x64x360"), ("Few", "32x32x1024x9")):
+    for tag, size in (("Many", "32x32x64x360"), ("Few", "32x32x1024x120")):
         v = [json.loads(f.read_text())["after"]["greedy"]["score"] for f in R.glob(f"shogi_hw_learn_sim1ibm_kingston*{size}.json")]
         macro(f"design{tag}", f"{100 * min(v):.0f} to {pct(max(v))}")
+    spent = [np.mean([json.loads(f.read_text())["seconds"] for f in R.glob(f"shogi_hw_learn_sim1ibm_kingston*{size}.json")]) for size in ("32x32x1024x120", "32x32x64x360")]
+    macro("designTime", f"{spent[0] / spent[1]:.1f}")
     e, f = load("hw_games_ibm_kingston_engine0"), load("hw_games_sim1ibm_kingston_engine0")
     macro("chipEngineGames", word[e["games"]]), macro("chipEngineWins", word[sum(p == 1 for p in e["points"])]), macro("chipEngineSeconds", f"{e['seconds']:.0f}")
     macro("chipEnginePerMove", f"{e['seconds'] / e['decisions']:.1f}")
