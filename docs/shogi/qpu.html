@@ -52,15 +52,15 @@ select{font:500 15px "Zen Kaku Gothic New",system-ui,sans-serif;min-height:44px;
 <h3>Value of its moves</h3><div id="moves"></div></div>
 </div></section>
 <section class="deep"><h2>One move is four circuits on the QPU</h2>
-<div class="two"><div><p id="where"></p><svg id="map" viewBox="0 0 640 622" role="img" aria-label="Map of the 156 qubits of the QPU"></svg><p class="soft">Filled: the 24 qubits that worked on this move. Grey: qubits busy with other moves in the same shot. Outlined: idle.</p></div>
+<div class="two"><div><p id="where"></p><svg id="map" viewBox="0 0 640 622" role="img" aria-label="Map of the 156 qubits of the QPU"></svg><p class="soft">Filled: the 24 qubits that worked on this move. Gray: qubits busy with other moves in the same shot. Outlined: idle.</p></div>
 <div><p id="what"></p><div id="hists"></div><p class="soft">Each bar is one of the 64 bitstrings, ordered by its learned score from −1 to 1, for the side to move after this move. The four averages, with the sign turned, give the value of the move.</p></div></div></section>
 <section><h2>Pull out a part</h2>
 <p>All ten games, <span id="n"></span> decisions that the circuit had to make. The left column asks how often the best move of the undisturbed circuit is still found. The first row there is the QPU itself. The right column is the score in simulated games against a search that looks two moves deep.</p>
 <div class="parts" id="parts"></div>
 <p>With random bits the rest of the program is still there, the rules, the learned table and the averaging, and it loses nearly every game. Measuring all qubits after every layer keeps every gate and angle but leaves nothing to interfere: what remains is a classical random walk, and it plays much worse. Removing the CZ gates costs less. These circuits were trained intact, so this shows what this player relies on, not what a player needs.</p>
-<h3>Are quantum effects at work?</h3><p>Yes. In a separate test on the same QPU, neighbouring qubits were entangled in 69 of 76 of these circuits, by more than five standard errors. Without the CZ gates it was none of 76.</p>
-<h3>Does the player need them?</h3><p>No. Trained from scratch with every qubit reduced to a classical random bit, the same model scores 52% against the search, and the full circuit 40%, after equal training.</p></section>
-<section class="deep"><h2>What the laptop does</h2>
+<h3>Entanglement in these circuits</h3><p>In a separate test on the same QPU, neighboring qubits were entangled in 69 of 76 of these circuits, by more than five standard errors. Without the CZ gates it was none of 76.</p>
+<h3>Effect of coherence on learning</h3><p>Models trained from scratch show no measurable difference: the full circuit scores 45% against the search, and a model in which every qubit is reduced to a classical random bit scores 44%, with eight training runs each and separately tuned settings.</p></section>
+<section class="deep"><h2>What the host computer does</h2>
 <p>It lists the legal moves, adds up the learned angles of the twelve pieces, sends the circuits, averages the scores of the bitstrings and takes the largest. It also spots a mate in one and a repetition by the rules; that settled <span id="rules"></span> of the <span id="all"></span> moves. It also tells the circuit which pieces are attacked and which are defended. It does not search, and nothing but the bits puts a value on a position.</p>
 <p>Six qubits are easy to simulate, so the games show that the QPU decides, not that only a QPU could. <a href="index.html">Play against it yourself</a>.</p></section>
 <script src="engine.js"></script><script src="weights.js"></script><script src="qpu.js"></script>

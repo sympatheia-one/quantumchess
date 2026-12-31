@@ -48,15 +48,17 @@ a greedy player went from 36% to 65%. With random bits in place of the QPU it do
 [`docs/shogi/qpu.html`](docs/shogi/qpu.html) replays the ten games, and `scripts/shogi_relearn.py curve qpu` repeats the training.
 To play against what the QPU learned (a beginner): `quantumshogi play --weights results/shogi_hw_learned_ibm_kingston_8x8x1024x120.npz runs/q.json`.
 
-**Is it quantum?**
+**Quantum effects**
 
-- *Do quantum effects occur in the circuits that play?* Yes. All 100,641 circuits of the training on `ibm_kingston` fit the full circuit
+- *In the circuits that are executed.* All 100,641 circuits of the training on `ibm_kingston` fit the full circuit
   better than the same circuit without coherence, in which each qubit is a classical bit flipped with learned odds. An entanglement
   witness, fixed before the run, is negative by more than five standard errors in 69 of 76 game circuits, and in none of 76 without CZ gates.
-- *Does the player need them?* No. Trained from scratch without coherence, the same model scores 52% against a two-ply search where the
-  full circuit scores 40% (three runs each). A linear function of the same table scores 53%. Six qubits are easy to simulate.
+- *In learning to play.* We find no effect of coherence on the full board. Trained from scratch with separately tuned settings, the
+  coherent circuit scores 45% against a two-ply search and the model without coherence 44% (p = 0.69, eight runs each). CZ gates have no
+  significant effect either. Coherence does help when the position has to pass through a memory of one to four units. Six qubits are easy
+  to simulate.
 
-What was learned is a table of numbers on your computer. The laptop applies the rules, spots a mate in one, marks which pieces are attacked
+What was learned is a table of numbers on your computer. The host computer applies the rules, spots a mate in one, marks which pieces are attacked
 and defended, and adds up the angles. The QPU turns 42 angles into bitstrings, and their average score decides the move.
 
 ### On a real Heron
@@ -92,6 +94,8 @@ python scripts/shogi_hardware.py values             # QPU experiments, on the si
 python scripts/shogi_relearn.py curve qpu            # the training on the QPU again, from the bits it returned
 python scripts/shogi_quantum.py bits                 # do the QPU's bits need coherence and CZ gates? offline
 python scripts/shogi_quantum.py witness              # entanglement test, simulated; --device ibm:NAME --confirm uses QPU time
+python scripts/shogi_coherence.py report             # coherent circuit and three classical models, each tuned; also tune, confirm
+python scripts/shogi_wiring.py report                # CZ gates with two wirings; also tune, confirm
 python scripts/shogi_paper.py                       # figures and numbers of the paper
 python scripts/shogi_page.py                        # weights for the browser, checked against the Python
 ```

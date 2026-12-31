@@ -2,8 +2,6 @@
 \newcommand{\armCoinDeviceTwo}{3\%}
 \newcommand{\armCoinLabels}{50\%}
 \newcommand{\armCoinLabelsTwo}{3\%}
-\newcommand{\armDephasedMean}{52\%}
-\newcommand{\armNoCzMean}{44\%}
 \newcommand{\armSeeds}{three}
 \newcommand{\armUntrainedGreedy}{40\%}
 \newcommand{\armUntrainedTwo}{3\%}
@@ -18,6 +16,17 @@
 \newcommand{\cliffEighth}{81\%}
 \newcommand{\cliffExact}{80\%}
 \newcommand{\cliffHalf}{37\%}
+\newcommand{\cohBitsOne}{44.4\%}
+\newcommand{\cohBitsP}{0.82}
+\newcommand{\cohCircuit}{45\%}
+\newcommand{\cohCircuitOne}{45.1\%}
+\newcommand{\cohLayer}{44\%}
+\newcommand{\cohLayerHigh}{$+7$}
+\newcommand{\cohLayerLow}{$-4$}
+\newcommand{\cohLayerOne}{44.1\%}
+\newcommand{\cohLayerP}{0.69}
+\newcommand{\cohPieceOne}{39.1\%}
+\newcommand{\cohPieceP}{0.035}
 \newcommand{\corrTen}{0.994}
 \newcommand{\designFew}{26 to 30\%}
 \newcommand{\designMany}{77 to 83\%}
@@ -43,7 +52,7 @@
 \newcommand{\engineZeroBefore}{0\%}
 \newcommand{\ensembleSentence}{Ensembles of two and four circuits score 37\% (31, 45, 36) and 46\% (45, 43, 50), which is not a clear improvement over a single circuit at this training length.}
 \newcommand{\entMean}{0.39}
-\newcommand{\entangleSentence}{The coherent circuit scores 40\% (35, 38, 48), where the numbers in parentheses are the individual runs. Without CZ gates the score is 44\% (50, 37, 44), a difference that is not significant with three runs. The dephased model, in which each qubit reduces to a classical bit with learned flip probabilities, scores 52\% (49, 52, 56). A neural network with one tanh layer in place of the circuit and the same input table scores 54\% (55, 55, 53), and a linear function of the features 53\% (50, 53, 57). Every run of these three classical models outperforms every run of the coherent circuit.}
+\newcommand{\entangleSentence}{The coherent circuit scores 40\% (35, 38, 48), where the numbers in parentheses are the individual runs. Without CZ gates the score is 44\% (50, 37, 44), a difference that is not significant with three runs. The dephased model, in which each qubit reduces to a classical bit with learned flip probabilities, scores 52\% (49, 52, 56). A neural network with one tanh layer in place of the circuit and the same input table scores 54\% (55, 55, 53), and a linear function of the features 53\% (50, 53, 57). At these settings every run of the three classical models outperforms every run of the coherent circuit.}
 \newcommand{\evBits}{5.35}
 \newcommand{\evCircuit}{188}
 \newcommand{\evCircuits}{20{,}900}
@@ -188,10 +197,18 @@
 \newcommand{\slopeTen}{0.78}
 \newcommand{\streamLoose}{60}
 \newcommand{\trainMinutes}{35}
+\newcommand{\tuneOne}{47\%}
+\newcommand{\tuneThree}{49\%}
 \newcommand{\wAll}{339{,}784}
 \newcommand{\wFileKb}{626}
 \newcommand{\wRms}{0.38}
 \newcommand{\wUsed}{1{,}768}
+\newcommand{\wireAllCz}{45.0\%}
+\newcommand{\wireAllNone}{42.9\%}
+\newcommand{\wireAllP}{0.48}
+\newcommand{\wireOneCz}{41.1\%}
+\newcommand{\wireOneNone}{40.1\%}
+\newcommand{\wireOneP}{0.77}
 \newcommand{\witControl}{0.19}
 \newcommand{\witError}{0.012}
 \newcommand{\witMean}{-0.17}

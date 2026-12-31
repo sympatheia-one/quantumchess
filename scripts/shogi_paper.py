@@ -451,7 +451,7 @@ def arms_figure():
         arms.setdefault(r["arm"], []).append(r["log"])
     final = lambda a, k="search 2": np.array([log[-1][k] for log in arms[a]])
     fig, (ax, bx) = plt.subplots(1, 2, figsize=(6.8, 3.1), gridspec_kw=dict(wspace=0.75))
-    shown = [("circuit", BLUE, "circuit"), ("dephased", ORANGE, "dephased"), ("coin labels", AQUA, "random labels")]
+    shown = [("circuit", BLUE, "circuit"), ("coin device", ORANGE, "random bits"), ("coin labels", AQUA, "random labels")]
     for name, colour, label in shown:
         x = [m["positions"] for m in arms[name][0]]
         y = np.array([[m["search 2"] for m in log] for log in arms[name]])
@@ -482,6 +482,48 @@ def arms_figure():
         print(f"{a:12s} {v['mean']:.3f} {v['runs']} greedy {v['greedy']:.3f}")
     for name in arms:
         macro("arm" + "".join(w.capitalize() for w in name.replace("2", "two").replace("4", "four").replace("8", "eight").replace("1", "one").split()) + "Mean", say(name))
+
+
+def coherence_figure():
+    """The two comparisons with separate tuning: four models of the six units, and two wirings with and without CZ gates."""
+    from shogi_coherence import permutation
+    read = lambda f: [d for d in map(json.loads, (R / f"shogi_{f}.jsonl").read_text().splitlines()) if d["stage"] == "confirm"]
+    grid, wires = read("coherence"), read("wiring")
+    left = [("circuit", "coherent circuit", "Circuit"), ("layer", "dephased after\nevery layer", "Layer"), ("piece", "dephased after\nevery piece", "Piece"), ("bits", "six classical bits", "Bits")]
+    x = {k: [d["score"] for d in grid if d["model"] == k] for k, _, _ in left}
+    y = {(w, g): [d["score"] for d in wires if (d["wiring"], d["gates"]) == (w, g)] for w in ("all", "one") for g in ("cz", "none")}
+    assert all(len(v) == 8 for v in [*x.values(), *y.values()])
+    fig, (a, b) = plt.subplots(1, 2, figsize=(7.2, 2.5), gridspec_kw=dict(wspace=.62))
+    def strip(ax, rows):
+        for i, (label, v, colour) in enumerate(rows[::-1]):
+            ax.plot(sorted(v), i + np.linspace(-.13, .13, 8), ".", color=colour, ms=6, alpha=.65)
+            ax.plot([np.mean(v)] * 2, [i - .27, i + .27], color=colour, lw=2.2)
+            ax.annotate(pct(np.mean(v), 1).replace("\\", ""), (.62, i), va="center", color=INK, fontsize=8)
+        ax.set_yticks(range(len(rows)), [q[0] for q in rows[::-1]], color=INK)
+        ax.grid(axis="y", visible=False)
+        ax.set(xlim=(.2, .7), xlabel="score against two-ply search")
+        ax.set_xticks([.2, .3, .4, .5, .6])
+    strip(a, [(label, x[k], BLUE if k == "circuit" else ORANGE) for k, label, _ in left])
+    strip(b, [(f"{w}, {n}", y[k, g], c) for k, w in (("all", "all qubits"), ("one", "one qubit")) for g, n, c in (("cz", "CZ", BLUE), ("none", "no CZ", ORANGE))])
+    a.set_title("Coherence"), b.set_title("Wiring and CZ gates")
+    save(fig, "shogi_coherence")
+    tune = {}
+    for d in map(json.loads, (R / "shogi_coherence.jsonl").read_text().splitlines()):
+        if (d["stage"], d["model"]) == ("tune", "circuit"):
+            tune.setdefault((d["layers"], d["lr"], d["spread"]), []).append(d["score"])
+    for n, name in ((1, "One"), (3, "Three")):
+        macro("tune" + name, pct(max(np.mean(v) for k, v in tune.items() if k[0] == n)))
+    half = lambda u, v: 2.145 * np.sqrt((np.var(u, ddof=1) + np.var(v, ddof=1)) / 8)     # 95 %, t distribution with 14 degrees of freedom
+    for k, _, name in left:
+        macro("coh" + name, pct(np.mean(x[k]))), macro("coh" + name + "One", pct(np.mean(x[k]), 1))
+        if k != "circuit":
+            p, d, h = permutation(x["circuit"], x[k]), np.mean(x["circuit"]) - np.mean(x[k]), half(x["circuit"], x[k])
+            macro("coh" + name + "P", f"{p:.3f}" if p < .1 else f"{p:.2f}"), macro("coh" + name + "Low", f"${100 * (d - h):.0f}$"), macro("coh" + name + "High", f"${100 * (d + h):+.0f}$")
+    for k, name in (("all", "All"), ("one", "One")):
+        p = permutation(y[k, "cz"], y[k, "none"])
+        assert p > .05
+        macro("wire" + name + "Cz", pct(np.mean(y[k, "cz"]), 1)), macro("wire" + name + "None", pct(np.mean(y[k, "none"]), 1)), macro("wire" + name + "P", f"{p:.2f}")
+    assert permutation(x["circuit"], x["layer"]) > .05 and permutation(x["circuit"], x["bits"]) > .05 and 1 / 60 < permutation(x["circuit"], x["piece"]) < .05
 
 
 def noise_figure():
@@ -828,7 +870,7 @@ def sentences():
     assert min(arms["linear"] + arms["tanh layer"]) > max(arms["circuit"]) and min(arms["1 layer"]) > max(arms["circuit"])
     assert min(arms["no CZ"]) < max(arms["circuit"]) and all(min(arms[a]) < max(arms["circuit"]) for a in ("2 qubits", "4 qubits", "8 qubits", "ensemble 2", "ensemble 4"))
     assert min(arms["dephased"]) > max(arms["circuit"])
-    macro("entangleSentence", f"The coherent circuit scores {say('circuit')}, where the numbers in parentheses are the individual runs. Without CZ gates the score is {say('no CZ')}, a difference that is not significant with three runs. The dephased model, in which each qubit reduces to a classical bit with learned flip probabilities, scores {say('dephased')}. A neural network with one tanh layer in place of the circuit and the same input table scores {say('tanh layer')}, and a linear function of the features {say('linear')}. Every run of these three classical models outperforms every run of the coherent circuit.")
+    macro("entangleSentence", f"The coherent circuit scores {say('circuit')}, where the numbers in parentheses are the individual runs. Without CZ gates the score is {say('no CZ')}, a difference that is not significant with three runs. The dephased model, in which each qubit reduces to a classical bit with learned flip probabilities, scores {say('dephased')}. A neural network with one tanh layer in place of the circuit and the same input table scores {say('tanh layer')}, and a linear function of the features {say('linear')}. At these settings every run of the three classical models outperforms every run of the coherent circuit.")
     macro("sizeSentence", f"Circuits with two, four and eight qubits score {say('2 qubits')}, {say('4 qubits')} and {say('8 qubits')}, which is within the variation between runs. A circuit with one layer scores {say('1 layer')}, higher than any run with three layers. Larger circuits do not improve play at these settings.")
     macro("ensembleSentence", f"Ensembles of two and four circuits score {say('ensemble 2')} and {say('ensemble 4')}, which is not a clear improvement over a single circuit at this training length.")
     if DRAFT:
@@ -836,7 +878,7 @@ def sentences():
 
 
 if __name__ == "__main__":
-    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), replay(), quantum_figure(), memory_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
+    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), coherence_figure(), noise_figure(), device_figure(), relearn_figure(), replay(), quantum_figure(), memory_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))
