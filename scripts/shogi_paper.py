@@ -571,6 +571,13 @@ def relearn_figure():
     assert end(real) > max(map(end, coins)) + .2 and min(map(end, sims)) > max(map(end, coins)) + .1
 
 
+def replay():
+    d = load("replay")
+    real, others = d["real"]["greedy"], [x["greedy"] for x in d["shuffled"]]
+    assert len(others) == 20 and real > max(others)
+    macro("replayRuns", len(others)), macro("replayReal", pct(real)), macro("replayBest", pct(max(others))), macro("replayMean", pct(np.mean(others)))
+
+
 def quantum_figure():
     """Two things a machine without quantum mechanics could not have done: slopes by RZ angles, and entanglement."""
     q, z, w = load("quantum_bits"), np.load(R / "shogi_quantum_rz.npz"), load("witness_ibm_kingston")
@@ -837,7 +844,7 @@ def sentences():
 
 
 if __name__ == "__main__":
-    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), quantum_figure(), memory_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
+    overview_figure(), oracle_figure(), weights_figure(), circuit_figure(), stream_figure(), learning_figure(), arms_figure(), noise_figure(), device_figure(), relearn_figure(), replay(), quantum_figure(), memory_figure(), hardware_figure(), engine_table(), evidence_figure(), rest()
     sentences()
     used = set(re.findall(r"\\([a-zA-Z]+)", (ROOT / "paper/minishogi.tex").read_text() + " ".join(MACROS.values())))
     (ROOT / "paper/shogi_numbers.tex").write_text("".join(f"\\newcommand{{\\{k}}}{{{v}}}\n" for k, v in sorted(MACROS.items()) if k in used))

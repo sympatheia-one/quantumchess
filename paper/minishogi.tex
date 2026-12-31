@@ -348,6 +348,8 @@ We then compared the angles before and after in exact simulation over 4000 games
 
 Did the learning come from the QPU? Every job was logged with a digest of the angles it carried. We started again from the untrained weights, fed the learning rule with the bitstrings that IBM returned, and compared: the angles computed for each next job had the logged digest, \hwUpdates{} times out of \hwUpdates, and the final weights are the same. So no other source of values entered the training. The replay also gives the learning curves of Figure~\ref{fig:relearn}. The counts are in the repository, and the replay needs no QPU. \relearnSentence{}
 
+A QPU can also teach something that has nothing to do with the circuits it was sent, for instance a bias of the readout, or a drift that marks each job. Faryad~\cite{faryadnull} found a drift of this kind on \texttt{ibm\_fez} and proposed a protocol for such claims. We borrowed one step of it. A second learner sees the same positions and gets the same bitstrings, but within each job the answers are dealt to the circuits in random order. A bias or a drift of whole jobs survives this; the link between circuit and answer does not. Of \replayRuns{} random orders, chosen before the first run, the best ends at \replayBest{} against the greedy player and the average one at \replayMean, where the true order gives \replayReal{} ($p=1/21$). So what the player learned came through its circuits.
+
 \begin{figure}[t]\centering\includegraphics[width=\linewidth]{shogi_relearn}
 \caption{Learning on the QPU, one job at a time. After every ten jobs we took the weights and measured their strength in exact simulation, 4000 games per point, so the 95\% intervals are about the size of the dots. The spread between runs of the same kind is much larger. Three simulated runs and three runs on random bits, one real run.}\label{fig:relearn}\end{figure}
 
@@ -545,6 +547,7 @@ All games are in \texttt{results/shogi\_hw\_games\_*.json}.
   python scripts/shogi_hardware.py values \
          --device sim:1@results/calibration_ibm_fez.json
   python scripts/shogi_relearn.py curve qpu        # train again from the QPU's bits
+  python scripts/shogi_relearn.py replay           # the same bits, dealt to wrong circuits
   python scripts/shogi_quantum.py bits             # tests 1 and 2 of Section 10
   python scripts/shogi_quantum.py witness          # test 3, simulated
   python scripts/shogi_memory.py data              # the memory test, Section 11:
@@ -642,6 +645,7 @@ Now \emph{mate} is flipped if $x=25$, $t$ is one step from $e$ as above, and $\m
 \bibitem{chenens} Y.~Chen, M.~Sharifian, A.~Bayat, \emph{Nonlinear Function Regression Using Quantum Ensemble Learning}, arXiv:2611.22389 (2026).
 \bibitem{skolik} A.~Skolik, S.~Jerbi, V.~Dunjko, \emph{Quantum agents in the Gym: a variational quantum algorithm for deep Q-learning}, Quantum 6, 720 (2022), arXiv:2103.15084.
 \bibitem{faryad} M.~Faryad, R.~Alomairy, \emph{Training quantum neural networks one job at a time}, arXiv:2611.16365 (2026).
+\bibitem{faryadnull} M.~Faryad, \emph{Testing hardware quantum machine learning claims with a null circuit: fill prediction on Binance futures with 129 qubits of an IBM Heron processor}, arXiv:2610.41268 (2026).
 \bibitem{boige} R.~Boige, A.~Boumaza, B.~Scherrer, \emph{The Surprising Effectiveness of Approximate Value Iteration in Self-Play}, arXiv:2609.09094 (2026).
 \bibitem{oza} N.~C.~Oza, S.~Russell, \emph{Online bagging and boosting}, 8th International Workshop on Artificial Intelligence and Statistics, PMLR R3, 229--236 (2001).
 \bibitem{khattar} T.~Khattar, C.~Gidney, \emph{Rise of conditionally clean ancillae for efficient quantum circuit constructions}, Quantum 9, 1752 (2025), arXiv:2407.17966.
